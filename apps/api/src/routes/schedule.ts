@@ -2,12 +2,13 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   CreateGameRequestSchema, CreateOpponentRequestSchema, CreateSeasonRequestSchema, IdSchema, PatchGameRequestSchema,
-  ScheduleImportApplyRequestSchema, ScheduleImportPreviewRequestSchema,
+  SCHEDULE_FILE_MAX_BYTES, ScheduleFileImportQuerySchema, ScheduleImportApplyRequestSchema, ScheduleImportPreviewRequestSchema,
 } from '@footballos/contracts';
 import type { AppContext } from '../context.js';
 import { errors } from '../errors.js';
 import { zv } from '../http/validate.js';
 import { assert, policy, requireAuth, requireMembership, type AppEnv } from '../http/guards.js';
+import { ScheduleFileError, readScheduleFile } from '../services/schedule-file.js';
 import { serialize } from '../services/serialize.js';
 import { getTeam } from '../services/teams.js';
 import {
@@ -78,11 +79,36 @@ export function scheduleRoutes(ctx: AppContext) {
       assert(policy.canManageSchedule(m), 'Head coach or coordinator required');
       const body = c.req.valid('json');
       if (!getSeason(ctx, teamId, body.seasonId)) throw errors.notFound('Season');
-      if (/\.xlsx?$/i.test(body.filename)) throw errors.validation('Excel files are not accepted yet; export the sheet as CSV', { accepted: ['csv'] });
+      if (/\.xlsx?$/i.test(body.filename)) throw errors.validation('This route takes CSV text; upload Excel files to /schedule-imports/file instead', { accepted: ['csv'] });
       const team = getTeam(ctx, teamId);
       if (!team) throw errors.notFound('Team');
       const imp = createImportPreview(ctx, c.var.auth.user.id, teamId, body.seasonId, team.timezone, body);
       return c.json(serialize.scheduleImport(imp), 201);
+    })
+    // The body is the raw .xlsx/.pdf/.csv file. It is converted to CSV text and previewed exactly like the route above.
+    .post('/teams/:teamId/schedule-imports/file', zv('param', teamParam), zv('query', ScheduleFileImportQuerySchema), async (c) => {
+      const { teamId } = c.req.valid('param');
+      const m = requireMembership(c.var.auth, teamId);
+      assert(policy.canManageSchedule(m), 'Head coach or coordinator required');
+      const query = c.req.valid('query');
+      const season = getSeason(ctx, teamId, query.seasonId);
+      if (!season) throw errors.notFound('Season');
+      const team = getTeam(ctx, teamId);
+      if (!team) throw errors.notFound('Team');
+      const tooLarge = () => errors.validation(`The file is larger than ${SCHEDULE_FILE_MAX_BYTES / (1024 * 1024)} MB`, { maxBytes: SCHEDULE_FILE_MAX_BYTES });
+      if (Number(c.req.header('content-length') ?? 0) > SCHEDULE_FILE_MAX_BYTES) throw tooLarge();
+      const bytes = Buffer.from(await c.req.arrayBuffer());
+      if (bytes.length === 0) throw errors.validation('The file is empty');
+      if (bytes.length > SCHEDULE_FILE_MAX_BYTES) throw tooLarge();
+      let file;
+      try {
+        file = await readScheduleFile(bytes, query.filename, { seasonStartsOn: season.startsOn });
+      } catch (e) {
+        if (e instanceof ScheduleFileError) throw errors.validation(e.message, { accepted: ['xlsx', 'pdf', 'csv'] });
+        throw e;
+      }
+      const imp = createImportPreview(ctx, c.var.auth.user.id, teamId, query.seasonId, team.timezone, { filename: query.filename, content: file.csv });
+      return c.json({ import: serialize.scheduleImport(imp), source: file.source, warnings: file.warnings }, 201);
     })
     .get('/schedule-imports/:id', zv('param', z.object({ id: IdSchema })), (c) => {
       const imp = getImport(ctx, c.req.valid('param').id);

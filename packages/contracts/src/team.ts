@@ -187,12 +187,31 @@ export type PatchGameRequest = z.infer<typeof PatchGameRequestSchema>;
 export const ScheduleImportPreviewRequestSchema = z.object({
   seasonId: IdSchema,
   filename: z.string().trim().min(1).max(255),
-  /** Raw CSV text (UTF-8). `.xlsx` is not accepted yet; export the sheet as CSV. */
+  /** Raw CSV text (UTF-8). Excel and PDF files go through `POST /teams/:teamId/schedule-imports/file` instead. */
   content: z.string().min(1).max(2_000_000),
   /** Optional explicit header → field mapping; headers are auto-detected when omitted. */
   mapping: z.record(z.string(), ScheduleImportFieldSchema).optional(),
 });
 export type ScheduleImportPreviewRequest = z.infer<typeof ScheduleImportPreviewRequestSchema>;
+
+/** Largest schedule file `POST /teams/:teamId/schedule-imports/file` reads (the body is the raw file). */
+export const SCHEDULE_FILE_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Query of the file route: the body is the raw `.xlsx`, `.pdf` or `.csv` file, `application/octet-stream`. */
+export const ScheduleFileImportQuerySchema = z.object({
+  seasonId: IdSchema,
+  filename: z.string().trim().min(1).max(255),
+});
+export type ScheduleFileImportQuery = z.infer<typeof ScheduleFileImportQuerySchema>;
+
+/** The file is converted to the same rows as the CSV route and previewed; nothing is saved until the apply call. */
+export const ScheduleFileImportResponseSchema = z.object({
+  import: ScheduleImportSchema,
+  source: z.enum(['xlsx', 'pdf', 'csv']),
+  /** Plain-language notes on how the file was read (assumed year, skipped lines, OCR); show them with the preview. */
+  warnings: z.array(z.string()),
+});
+export type ScheduleFileImportResponse = z.infer<typeof ScheduleFileImportResponseSchema>;
 
 export const ScheduleImportApplyRequestSchema = z.object({
   /** When false (default) an import with row errors is refused with `409 conflict`. */
