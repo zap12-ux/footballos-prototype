@@ -51,6 +51,8 @@ export interface OllamaChatResult {
   /** The model that served the request, as Ollama reports it. */
   model: string;
   content: string;
+  /** True when the model also sent reasoning text (`message.thinking`), which think:false should have suppressed. */
+  reasoned: boolean;
   /** `stop` when the model finished, `length` when `num_predict` cut it off. */
   doneReason: string | null;
   promptEvalCount: number;
@@ -114,7 +116,7 @@ export class OllamaClient {
       { model: params.model },
     )) as {
       model?: unknown;
-      message?: { content?: unknown };
+      message?: { content?: unknown; thinking?: unknown };
       done_reason?: unknown;
       prompt_eval_count?: unknown;
       eval_count?: unknown;
@@ -127,6 +129,7 @@ export class OllamaClient {
     return {
       model: typeof body.model === "string" && body.model !== "" ? body.model : params.model,
       content,
+      reasoned: typeof body.message?.thinking === "string" && body.message.thinking.trim() !== "",
       doneReason: typeof body.done_reason === "string" ? body.done_reason : null,
       promptEvalCount: nonNegativeInt(body.prompt_eval_count),
       evalCount: nonNegativeInt(body.eval_count),
@@ -267,7 +270,7 @@ export async function checkOllama(config: Pick<AiConfig, "ollamaHost" | "model" 
         ok: false,
         host: client.host,
         reason: "model_not_vision",
-        message: `model ${config.model} cannot take image input (capabilities: ${shown.capabilities.join(", ") || "none"}); set FOOTBALLOS_AI_MODEL to a vision model such as qwen3-vl:4b`,
+        message: `model ${config.model} cannot take image input (capabilities: ${shown.capabilities.join(", ") || "none"}); set FOOTBALLOS_AI_MODEL to a vision model such as qwen3-vl:4b-instruct`,
       };
     }
     return { ok: true, host: client.host, version, model: config.model };
@@ -297,4 +300,23 @@ export function estimateNumCtx(input: { images: number; textChars: number; numPr
 export async function thinkingOff(client: OllamaClient, model: string): Promise<boolean | undefined> {
   const shown = await client.show(model);
   return shown.capabilities?.includes("thinking") ? false : undefined;
+}
+
+/**
+ * An empty answer is never valid JSON, and the cause matters: a reasoning model that ignores `think:false` spends its
+ * whole output budget thinking and returns nothing, which no retry or larger budget fixes. Returns null when the reply
+ * has content (or was cut off with no reasoning text, which the callers report as truncated output).
+ */
+export function emptyOutputError(result: OllamaChatResult, provider: ConstructorParameters<typeof ProviderUnavailableError>[0]["provider"], model: string): ProviderUnavailableError | null {
+  if (result.content.trim() !== "") return null;
+  if (result.reasoned) {
+    return new ProviderUnavailableError({
+      provider,
+      reason: "model_reasoning_only",
+      retryable: false,
+      message: `model ${model} returned reasoning text and no answer (a reasoning model can spend its whole output budget thinking); use an instruct variant such as qwen3-vl:8b-instruct`,
+    });
+  }
+  if (result.doneReason === "length") return null;
+  return new ProviderUnavailableError({ provider, reason: "invalid_model_output", retryable: true, message: `model ${model} returned an empty reply` });
 }

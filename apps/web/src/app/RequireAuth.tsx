@@ -16,5 +16,6 @@ export function RequireAuth() {
     const next = `${location.pathname}${location.search}`;
     return <Navigate to={`/sign-in?next=${encodeURIComponent(next)}`} replace />;
   }
+  if (state.me.mfaEnrollmentRequired) return <Navigate to="/enroll-mfa" replace />;
   return <Outlet />;
 }

@@ -7,6 +7,8 @@ export type ProviderUnavailableReason =
   | "model_missing"
   /** The configured model cannot take image input. */
   | "model_not_vision"
+  /** The model returned reasoning text and no answer; no segment or page can succeed with this model. */
+  | "model_reasoning_only"
   /** A transient transport problem (timeout, reset) after the server was reached. */
   | "network"
   | "server_error"

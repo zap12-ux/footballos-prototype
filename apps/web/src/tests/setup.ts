@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
+import { configure } from '@testing-library/dom';
+
+// The default 1 s wait for an element is too tight when the whole suite runs in parallel on a busy machine; tests
+// that only wait for a render stayed correct but failed at random. A longer ceiling costs nothing when the element
+// appears quickly and does not hide a missing element, which still fails when the ceiling is reached.
+configure({ asyncUtilTimeout: 4000 });
 
 /**
  * Node 22+ ships an experimental global `localStorage` that shadows jsdom's and

@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useApi, useAction, useResource } from '../api/hooks';
 import { ApiError } from '../api/api';
 import type { Label, MediaAsset, ModelProvenance, PlaySegment, ProcessingJob } from '../api/contracts';
 import { useMe } from '../auth/AuthContext';
 import { DataState, EmptyState, PageHeader, SaveStatus, StatusBadge, formatBytes, formatDateTime, formatSeconds, humanize } from '../components/shell/ui';
 import { JobList } from '../components/film/JobList';
+import { DeleteControl } from '../components/shell/DeleteControl';
 import { LabelReview } from '../film/LabelReview';
 import { SegmentTimeline } from '../film/SegmentTimeline';
 import { ThumbnailStrip } from '../film/ThumbnailStrip';
 import { VideoPlayer, type VideoPlayerHandle } from '../film/VideoPlayer';
 import { isJobActive, useJobPolling } from '../film/jobPolling';
-import { nextAdjacent, planSeek, standInToOriginal, type SeekPlan } from '../film/review';
+import { nextAdjacent, planSeek, playNumber, standInToOriginal, type SeekPlan } from '../film/review';
 import { useGrant } from '../film/useGrant';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
@@ -63,6 +64,7 @@ export function AssetPage() {
   const api = useApi();
   const ws = useWorkspace();
   const me = useMe();
+  const navigate = useNavigate();
   const team = ws.team;
   const player = useRef<VideoPlayerHandle>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -103,6 +105,7 @@ export function AssetPage() {
   const proxy = grant.grant?.proxy ?? (mediaDuration !== null ? { standIn: false, durationSec: mediaDuration } : null);
   const segments = data.data?.segments ?? [];
   const canEdit = me.memberships.some((m) => m.teamId === team?.id && m.role !== 'viewer');
+  const isHead = me.memberships.some((m) => m.teamId === team?.id && m.role === 'head_coach');
 
   // Owner decision (B3 question): proposed cuts start out in the review queue.
   useEffect(() => {
@@ -212,10 +215,10 @@ export function AssetPage() {
     try {
       await api.media.updateSegment(segment.id, { reviewStatus, expectedVersion: segment.version });
     } catch (error) {
-      if (!onVersionConflict(error, `Play ${segment.index}`)) throw error;
+      if (!onVersionConflict(error, `Play ${playNumber(segment)}`)) throw error;
       return;
     }
-    setNotice(`Play ${segment.index} ${reviewStatus}.`);
+    setNotice(`Play ${playNumber(segment)} ${reviewStatus}.`);
     data.reload();
     advanceQueue(segment);
   });
@@ -225,16 +228,16 @@ export function AssetPage() {
     // The page's playhead state follows the player's `timeupdate` events and every seek.
     const at = currentTime;
     if (!(at > segment.startSec + 0.5 && at < segment.endSec - 0.5)) {
-      throw new Error(`Move the playhead inside play ${segment.index} (${formatSeconds(segment.startSec)}–${formatSeconds(segment.endSec)}) first; it is at ${formatSeconds(at)}.`);
+      throw new Error(`Move the playhead inside play ${playNumber(segment)} (${formatSeconds(segment.startSec)}–${formatSeconds(segment.endSec)}) first; it is at ${formatSeconds(at)}.`);
     }
     try {
       const result = await api.media.splitSegment(segment.id, { atSec: Math.round(at * 10) / 10, expectedVersion: segment.version });
-      setNotice(`Play ${segment.index} split at ${formatSeconds(at)} into two cuts.`);
+      setNotice(`Play ${playNumber(segment)} split at ${formatSeconds(at)} into two cuts.`);
       setActiveId(result.segments[0]?.id ?? null);
       data.reload();
       return result;
     } catch (error) {
-      if (!onVersionConflict(error, `Play ${segment.index}`)) throw error;
+      if (!onVersionConflict(error, `Play ${playNumber(segment)}`)) throw error;
       return undefined;
     }
   });
@@ -242,15 +245,15 @@ export function AssetPage() {
   const merge = useAction(async (segment: PlaySegment) => {
     setConflict(null);
     const next = nextAdjacent(segments, segment);
-    if (!next) throw new Error(`Play ${segment.index} is the last cut; there is nothing after it to merge with.`);
+    if (!next) throw new Error(`Play ${playNumber(segment)} is the last cut; there is nothing after it to merge with.`);
     try {
       const result = await api.media.mergeSegments({ segmentIds: [segment.id, next.id], expectedVersion: { [segment.id]: segment.version, [next.id]: next.version } });
-      setNotice(`Plays ${segment.index} and ${next.index} merged into one cut (${formatSeconds(result.segment.startSec)}–${formatSeconds(result.segment.endSec)}).`);
+      setNotice(`Plays ${playNumber(segment)} and ${playNumber(next)} merged into one cut (${formatSeconds(result.segment.startSec)}–${formatSeconds(result.segment.endSec)}).`);
       setActiveId(result.segment.id);
       data.reload();
       return result;
     } catch (error) {
-      if (!onVersionConflict(error, `Play ${segment.index} or ${next.index}`)) throw error;
+      if (!onVersionConflict(error, `Play ${playNumber(segment)} or ${playNumber(next)}`)) throw error;
       return undefined;
     }
   });
@@ -298,9 +301,25 @@ export function AssetPage() {
                 </div>
                 <StatusBadge value={a.status} />
               </div>
+              {isHead && a.status !== 'deleted' ? (
+                <DeleteControl
+                  label="Delete this film"
+                  fileName={a.originalFilename}
+                  consequence="This permanently deletes the video file and its preview images and stops any processing. The film stays in the film list marked Deleted, and its plays, labels and any plan notes that cite it stay on record, but the video can no longer be played. This cannot be undone."
+                  onDelete={async () => {
+                    await api.media.deleteAsset(a.id);
+                    navigate(ws.href('/app/film'), { state: { notice: `Deleted ${a.originalFilename}. Recorded in the audit log.` } });
+                  }}
+                />
+              ) : null}
               {a.status === 'rejected' ? (
                 <p className="callout warn" role="alert">
                   <strong>Rejected.</strong> {a.rejectionReason ?? 'No reason recorded.'}
+                </p>
+              ) : null}
+              {a.status === 'deleted' ? (
+                <p className="callout" role="note" data-testid="deleted-notice">
+                  <strong>This film was deleted.</strong> The video can no longer be played. Its plays, labels and any plan notes that cite it stay on record.
                 </p>
               ) : null}
               <FootageQualityNotes asset={a} />
@@ -314,7 +333,7 @@ export function AssetPage() {
                   {grant.grant && a.durationSec ? <ThumbnailStrip grant={grant.grant} durationSec={a.durationSec} currentTime={currentTime} onSeek={seekTo} /> : null}
                   <p className="small muted" data-testid="playhead">
                     Playhead at <span className="mono">{formatSeconds(currentTime)}</span>
-                    {active ? ` · play ${active.index} selected (${formatSeconds(active.startSec)}–${formatSeconds(active.endSec)})` : ''}
+                    {active ? ` · play ${playNumber(active)} selected (${formatSeconds(active.startSec)}–${formatSeconds(active.endSec)})` : ''}
                   </p>
                 </div>
                 <div className="asset-side">
@@ -371,7 +390,7 @@ export function AssetPage() {
                   <SaveStatus status={infer.status} error={infer.error} savedText="Inference queued" />
                   {latestInfer ? (
                     <span className="small">
-                      Latest: <StatusBadge value={latestInfer.status} /> {latestInfer.progress.message}
+                      Latest inference: <StatusBadge value={latestInfer.status} />{['queued', 'running', 'retry_wait'].includes(latestInfer.status) && latestInfer.progress.message ? ` ${latestInfer.progress.message}` : ''}
                     </span>
                   ) : (
                     <span className="small muted">No inference has been run on this film.</span>
@@ -379,7 +398,7 @@ export function AssetPage() {
                 </div>
                 {latestInfer?.status === 'failed' && latestInfer.error?.code === 'provider_unavailable' ? (
                   <p className="callout warn" role="alert" data-testid="provider-state">
-                    <strong>No model provider is configured.</strong> {latestInfer.error.message} No label was invented; every value below is either the model's earlier output or a coach's entry, and the table stays editable by hand.
+                    <strong>The AI model did not return labels.</strong> {latestInfer.error.message} No label was invented; every value below is either the model's earlier output or a coach's entry, and the table stays editable by hand.
                   </p>
                 ) : latestInfer?.status === 'failed' ? (
                   <p className="callout warn" role="alert">

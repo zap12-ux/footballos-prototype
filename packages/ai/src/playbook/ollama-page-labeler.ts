@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { DEFAULT_AI_CONFIG, type AiConfig } from "../config.js";
 import { ProviderUnavailableError } from "../errors.js";
 import { ANALYSIS_VERSION } from "../labeler/types.js";
-import { estimateNumCtx, OllamaClient, thinkingOff, type FetchLike } from "../ollama/client.js";
+import { emptyOutputError, estimateNumCtx, OllamaClient, thinkingOff, type FetchLike } from "../ollama/client.js";
 import { loadPrompt } from "../prompts/index.js";
 import type { ModelProvenance } from "../types.js";
 import { PAGE_RESPONSE_JSON_SCHEMA, validatePageResponse } from "./schema.js";
@@ -82,6 +82,8 @@ export class OllamaPageLabeler implements PageLabeler {
     });
     const completedAt = this.now();
 
+    const empty = emptyOutputError(result, this.provider, this.config.model);
+    if (empty) throw empty;
     if (result.doneReason === "length") {
       throw new ProviderUnavailableError({ provider: this.provider, reason: "truncated_output", retryable: false, message: `response hit num_predict=${this.config.maxOutputTokens}` });
     }

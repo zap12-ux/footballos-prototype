@@ -47,7 +47,7 @@ Codes and HTTP status:
 - Invite-only. `Invite { id, teamId, email, role, unit, expiresAt, acceptedAt, createdBy }`.
 - `User { id, email, displayName, passwordHash (never serialized), mfaEnabled, createdAt }`.
 - `Session { id, userId, createdAt, expiresAt, lastSeenAt, mfaVerified, ip (hashed), userAgent (truncated) }` as httpOnly, `SameSite=Lax`, `Secure` cookie `fos_session`. Idle timeout 12 h, absolute 30 d.
-- MFA: TOTP (RFC 6238) with 10 single-use recovery codes. Required for `head_coach` and `coordinator`; recommended for all.
+- MFA: TOTP (RFC 6238) with 10 single-use recovery codes. Required for `head_coach` and `coordinator`; recommended for all. `POST /auth/mfa/setup` returns `{ secret, otpauthUrl }`; a client may show the secret as text or render `otpauthUrl` as a QR code (the web app does both, D-017). No contract change.
 - `StaffMembership { id, teamId, userId, role, units[], title, active, createdAt }`.
 - Roles: `head_coach`, `coordinator`, `position_coach`, `analyst`, `viewer`.
 - Units: `offense`, `defense`, `special_teams`.
@@ -248,7 +248,7 @@ that draft instead of creating another.
 | --- | --- |
 | auth | `POST /auth/sign-in`, `POST /auth/sign-out`, `GET /auth/me`, `POST /auth/mfa/setup`, `POST /auth/mfa/verify`, `POST /auth/invites/:token/accept`, `POST /auth/recovery/request`, `POST /auth/recovery/complete` |
 | team | `GET /teams`, `GET /teams/:teamId`, `GET /teams/:teamId/staff`, `POST /teams/:teamId/invites`, `PATCH /teams/:teamId/staff/:membershipId` |
-| season/schedule | `GET/POST /teams/:teamId/seasons`, `GET/POST /teams/:teamId/seasons/:seasonId/games`, `PATCH /games/:gameId`, `POST /teams/:teamId/schedule-imports` (preview), `POST /schedule-imports/:id/apply` |
+| season/schedule | `GET/POST /teams/:teamId/seasons`, `GET/POST /teams/:teamId/seasons/:seasonId/games`, `PATCH /games/:gameId`, `POST /teams/:teamId/schedule-imports` (CSV text preview), `POST /teams/:teamId/schedule-imports/file?seasonId=&filename=` (raw `.xlsx`, `.pdf` or `.csv` body up to 5 MB, `ScheduleFileImportResponse = { import, source, warnings }`; converted to the same rows, same preview, D-018), `POST /schedule-imports/:id/apply` |
 | media | `POST /games/:gameId/uploads` (create), `PUT /uploads/:id` (range), `POST /uploads/:id/complete`, `GET /assets/:id`, `GET /assets/:id/grant` → `{ streamUrl, thumbUrlTemplate, expiresAt }`, `GET /media/:assetId/stream?token=` |
 | jobs | `GET /teams/:teamId/jobs`, `GET /jobs/:id`, `POST /jobs/:id/cancel`, `POST /jobs/:id/retry` |
 | segments/labels | `GET /assets/:id/segments`, `POST /segments/:id/split`, `POST /segments/merge`, `PATCH /segments/:id`, `GET /segments/:id/labels`, `PATCH /labels/:id` (correction), `GET /labels/:id/revisions`, `POST /assets/:id/infer` |
@@ -438,6 +438,14 @@ recommendation grounding). Records are §8–§11; this section fixes routes and
 - Routes: `GET /teams/:teamId/playbook/documents?unit=` → `{ items }`; `GET …/documents/:id`
   → `{ document, pages: PlaybookPage[] }`; `GET /playbook/pages/:pageId/image?token=` via a
   media grant (`GET /playbook/documents/:id/grant`); `DELETE …/documents/:id` (head coach).
+  `POST /playbook/documents/:id/re-extract` → `202 { job }` (a new `extract_document` job; the
+  document returns to `extracting`, then `review`/`extracted`/`failed` like the first run).
+  Head coach or coordinator of the document's unit; `403` otherwise, `404` for another team's
+  document, `409` when the document is already `extracting`/`uploaded` (`details.reason:
+  'already_running'`, so a double click creates one job) or its file was deleted (`'deleted'`).
+  Re-running replaces only this document's proposals that no coach has decided: `proposed`
+  concepts and terms are replaced, `approved` and `rejected` ones stay. Audit
+  `playbook.extraction_rerun` (document id and job id).
 - Versions: `GET/POST /teams/:teamId/playbook/versions?unit=` (POST `{ unit, seasonId, label }`
   → draft); `GET /playbook/versions/:id/concepts` and `/terms` → `{ items }` (proposed +
   approved + rejected, filter `status=`); `PATCH /concepts/:id` and `PATCH /terms/:id`

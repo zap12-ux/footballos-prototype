@@ -3,7 +3,7 @@
 Applied-AI library for FootballOS (tasks A4, B4-lib, B5-lib, C3-lib). It provides:
 
 - the **`VisionLabeler`** adapter over a **local Ollama server** running an open-source vision
-  model (default `qwen3-vl:4b`); no API key, no per-call cost, film never leaves the host;
+  model (default `qwen3-vl:4b-instruct`); no API key, no per-call cost, film never leaves the host;
 - honest **abstention and provenance**: every label carries `value | null`, `abstained`,
   a short `rationale`, `evidence` that references only frames that were actually sent,
   and a `ModelProvenance` record filled from the real token counts Ollama reports;
@@ -93,10 +93,10 @@ There is never a canned label.
 # once per machine
 brew install ollama            # or https://ollama.com/download
 ollama serve                   # the desktop app does this for you
-ollama pull qwen3-vl:4b        # ~3.5 GB; qwen3-vl:8b (~6 GB) on a 16 GiB+ server
+ollama pull qwen3-vl:4b-instruct        # ~3.5 GB; qwen3-vl:8b-instruct (~6 GB) on a 16 GiB+ server
 
 export OLLAMA_HOST=http://127.0.0.1:11434   # default
-export FOOTBALLOS_AI_MODEL=qwen3-vl:4b      # any tag whose `ollama show` lists the vision capability
+export FOOTBALLOS_AI_MODEL=qwen3-vl:4b-instruct      # any tag whose `ollama show` lists the vision capability
 ```
 
 ```ts
@@ -225,7 +225,7 @@ package (`PlayerAvailability`, `ReviewFlag`) until the contracts package carries
 | Setting | Default | Env |
 | --- | --- | --- |
 | Ollama server | `http://127.0.0.1:11434` | `OLLAMA_HOST` (scheme optional, as for the Ollama CLI) |
-| Model tag | `qwen3-vl:4b` | `FOOTBALLOS_AI_MODEL` (must list the `vision` capability in `ollama show`) |
+| Model tag | `qwen3-vl:4b-instruct` | `FOOTBALLOS_AI_MODEL` (must list the `vision` capability in `ollama show`) |
 | Max frames per segment | 12 | `FOOTBALLOS_AI_MAX_FRAMES_PER_SEGMENT` |
 | Max segments per job | 200 | `FOOTBALLOS_AI_MAX_SEGMENTS_PER_JOB` (enforced by the job runner; exported in config) |
 | Max output tokens (`num_predict`) | 4096 | `FOOTBALLOS_AI_MAX_OUTPUT_TOKENS` |
@@ -234,8 +234,8 @@ package (`PlayerAvailability`, `ReviewFlag`) until the contracts package carries
 | Context-window cap (`num_ctx`) | 32 768 | `FOOTBALLOS_AI_MAX_NUM_CTX`; each call is sized to its frames (about 1 400 tokens per image plus the answer) and capped here. Ollama's own default of 4 096 would silently truncate a multi-frame request. |
 
 Local inference has no per-call charge: `ModelProvenance.costUsd` is always 0 and there is no
-spend cap. The real limits are time and memory on the host: `qwen3-vl:4b` needs about 3.5 GB
-of RAM, `qwen3-vl:8b` about 6 GB, and a segment of 12 frames can take a minute or more on a
+spend cap. The real limits are time and memory on the host: `qwen3-vl:4b-instruct` needs about 3.5 GB
+of RAM, `qwen3-vl:8b-instruct` about 6 GB, and a segment of 12 frames can take a minute or more on a
 laptop CPU. The job runner owns retries; the client never retries on its own.
 
 ## Evaluation harness
@@ -260,7 +260,7 @@ npm test -w packages/ai
   Ollama API documentation (`/api/chat` with `images`, `format` as a JSON schema, `options`,
   `keep_alive`), but the first live call may surface differences in how a given model follows
   the schema (for example a `null` `uncertainty`). Run one segment manually before a job.
-- Which open-source model labels film well is unmeasured. `qwen3-vl:4b` is the default because
+- Which open-source model labels film well is unmeasured. `qwen3-vl:4b-instruct` is the default because
   it fits the development machine; the evaluation harness exists to compare tags on
   coach-labeled footage before trusting any of them.
 - `ModelProvenance.model` is the tag Ollama reports; it does not pin the model's digest. Record

@@ -1,4 +1,6 @@
 import type {
+  AssistantAskRequest,
+  AssistantAskResponse,
   Concept,
   DepthChart,
   ErrorCode,
@@ -58,6 +60,8 @@ export function isApiError(error: unknown): error is ApiError {
 export interface Me {
   user: User;
   mfaVerified: boolean;
+  /** True when the role requires MFA and the account has not enrolled yet. */
+  mfaEnrollmentRequired?: boolean;
   memberships: StaffMembership[];
 }
 
@@ -247,5 +251,13 @@ export interface Api {
     players(teamId: string, seasonId: string): Promise<Player[]>;
     depthChart(teamId: string, seasonId: string, unit: Unit): Promise<DepthChart | null>;
     packages(teamId: string, seasonId: string, unit: Unit): Promise<PersonnelPackage[]>;
+  };
+  assistant: {
+    /**
+     * §16: `POST /teams/:teamId/assistant`. The whole conversation goes up each turn (the server is
+     * stateless); the answer draws only on the team's own records and the product guide. Fails with
+     * `provider_unavailable` when the local model server is not running.
+     */
+    ask(teamId: string, input: AssistantAskRequest): Promise<AssistantAskResponse>;
   };
 }

@@ -53,6 +53,11 @@ export function planBulkAccept(labels: Label[]): BulkAcceptPlan {
 }
 
 /** The segment that follows `segment` in timeline order, when the two touch (merge candidate). */
+/** Coach-facing play number. Stored segment indexes start at 0; coaches count plays from 1. */
+export function playNumber(segment: { index: number }): number {
+  return segment.index + 1;
+}
+
 export function nextAdjacent(segments: PlaySegment[], segment: PlaySegment): PlaySegment | null {
   const ordered = [...segments].sort((a, b) => a.startSec - b.startSec);
   const i = ordered.findIndex((s) => s.id === segment.id);
@@ -133,7 +138,7 @@ export function planSeek(requestedSec: number, segments: PlaySegment[], proxy: P
     requestedSec,
     mediaSec: Math.round(mediaSec * 10) / 10,
     segment,
-    message: `Demo proxy: stand-in footage for ${at} (play ${segment.index}, ${mmss(segment.startSec)}–${mmss(segment.endSec)}). The credited clip is not this snap; the playhead stands for where the cited moment falls in the play.`,
+    message: `Demo proxy: stand-in footage for ${at} (play ${playNumber(segment)}, ${mmss(segment.startSec)}–${mmss(segment.endSec)}). The credited clip is not this snap; the playhead stands for where the cited moment falls in the play.`,
   };
 }
 

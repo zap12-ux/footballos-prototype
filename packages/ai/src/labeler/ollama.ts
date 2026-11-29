@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { DEFAULT_AI_CONFIG, type AiConfig } from "../config.js";
 import { ProviderUnavailableError } from "../errors.js";
-import { estimateNumCtx, OllamaClient, thinkingOff, type FetchLike } from "../ollama/client.js";
+import { emptyOutputError, estimateNumCtx, OllamaClient, thinkingOff, type FetchLike } from "../ollama/client.js";
 import { LABEL_SEGMENT_PROMPT_ID, LABEL_SEGMENT_PROMPT_VERSION, loadPrompt } from "../prompts/index.js";
 import type { ModelProvenance } from "../types.js";
 import { assertLabelInput } from "./input.js";
@@ -92,6 +92,8 @@ export class OllamaVisionLabeler implements VisionLabeler {
     });
     const completedAt = this.now();
 
+    const empty = emptyOutputError(result, this.provider, this.config.model);
+    if (empty) throw empty;
     if (result.doneReason === "length") {
       throw new ProviderUnavailableError({
         provider: this.provider,

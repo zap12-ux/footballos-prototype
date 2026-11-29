@@ -63,7 +63,7 @@ describe('workspace screens on the fake API', () => {
     renderApp('/app/plans?unit=offense&game=game-w10', { signedInAs: HEAD });
     await screen.findByRole('heading', { level: 1, name: /^Weekly Game Plans$/ });
     for (const section of PLAN_SECTION_TEMPLATES.offense) {
-      expect(await screen.findByRole('heading', { level: 3, name: new RegExp(`^${section.title}`) })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 2, name: new RegExp(`^${section.title}`) })).toBeInTheDocument();
     }
     expect(screen.getByText('Draft')).toBeInTheDocument();
     const comments = screen.getByRole('complementary', { name: /Comments/ });
@@ -74,7 +74,7 @@ describe('workspace screens on the fake API', () => {
 
     await user.click(screen.getByRole('tab', { name: /^Special teams$/ }));
     for (const section of PLAN_SECTION_TEMPLATES.special_teams) {
-      expect(await screen.findByRole('heading', { level: 3, name: new RegExp(`^${section.title}`) })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 2, name: new RegExp(`^${section.title}`) })).toBeInTheDocument();
     }
   });
 

@@ -45,9 +45,35 @@ the production build and drove the application in a browser; what it could and c
 verify is listed in the verification summary. The student reviewed and is responsible for
 the result.
 
+## Module 13 update (November 2026): what changed
+
+This section was drafted by the assistant from the repository history and the session records, and the student
+is responsible for confirming it is complete.
+
+- **AI in the product (integration branch).** The app now calls an open-source vision model, Qwen3-VL instruct (4B by
+  default, 8B for the Module 13 demo), through Ollama. It proposes play labels from video frames and proposes
+  concepts from playbook pages. Output is advisory: coaches accept, correct or reject each label, the model may
+  abstain, and the provenance panel shows the model, frames, tokens and seconds. For the demo the model runs on a
+  rented GPU server reached through an SSH tunnel, and only the credited fixture clips are intended to go there
+  (decision D-016). On 2026-11-29 label inference was run live once, on one fixture clip, with the
+  `qwen3-vl:8b-instruct` build (decision D-019; the `qwen3-vl:8b` build produced no labels). The 12 proposals were
+  not reviewed, no accuracy has been measured, and the playbook model step has not been run live.
+- **Code and documentation.** The AI coding assistant (Claude Code) continued to write and edit the code, tests
+  and documents on the integration branch, including the November changes recorded in `git log` and in decisions
+  D-014 to D-018: removing demo modes, the approval-history and unsaved-work changes, and the Module 13 defect,
+  accessibility, test and documentation fixes, and (2026-11-29, a Mac session) the MFA enrollment QR code and
+  the schedule import from Excel, PDF and CSV files, including a small QR encoder and a small `.xlsx` reader it
+  wrote in the repository. It checked that encoder against macOS's built-in QR
+  detector, and the student then scanned the code with Google Authenticator and completed enrollment. In the Module 13 cloud sessions it ran the type check, the unit tests,
+  the build and a headless-browser sweep (overflow, axe-core and tap-target checks at four widths) and used one
+  sub-agent to write the sweep script.
+- **Simulated staff reviews.** Independent AI review agents (`tools/review-agents`) produced the round-one and
+  round-two staff reviews that the iteration-1 changes respond to. They are simulated personas, not coaches. No
+  real coach has used the product, and nothing in the repository presents these reviews as coach evidence.
+
 ## What AI was not used for
 
-- **The application contains no AI.** Every "candidate grade", confidence label, rationale,
+- **The Module 7 prototype (branch `main`) contains no AI.** The integration branch does; see the Module 13 update below. In the Module 7 prototype every "candidate grade", confidence label, rationale,
   evidence note, film-quality read and storyboard frame is hand-authored data. No model is
   called at runtime and nothing is sent anywhere.
 - **No usability sessions were run or simulated.** The protocol is a plan. No participants,

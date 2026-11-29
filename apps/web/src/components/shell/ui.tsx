@@ -60,6 +60,15 @@ export function DataState<T>({
   return <>{children(state.data as T)}</>;
 }
 
+/** A horizontally scrollable table region. Focusable and named so keyboard users can scroll it with the arrow keys. */
+export function TableScroll({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={className ? `table-scroll ${className}` : 'table-scroll'} role="region" aria-label={label} tabIndex={0}>
+      {children}
+    </div>
+  );
+}
+
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="empty-state">

@@ -25,7 +25,7 @@ export interface RecordedRequest {
 /** Shape of one Ollama `/api/chat` response as the fake server returns it. */
 export function chatResponse(json: unknown, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    model: "qwen3-vl:4b",
+    model: "qwen3-vl:4b-instruct",
     created_at: "2026-11-27T12:00:00.000Z",
     message: { role: "assistant", content: typeof json === "string" ? json : JSON.stringify(json) },
     done: true,
@@ -50,7 +50,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 /** A fake `fetch` that behaves like the three Ollama endpoints the adapters use and records every request. */
 export function fakeOllama(options: FakeOllamaOptions = {}): { fetch: FetchLike; requests: RecordedRequest[] } {
   const requests: RecordedRequest[] = [];
-  const models = options.models ?? { "qwen3-vl:4b": ["completion", "vision"] };
+  const models = options.models ?? { "qwen3-vl:4b-instruct": ["completion", "vision"] };
   const fetch: FetchLike = async (input, init = {}) => {
     const url = new URL(input);
     const method = (init.method ?? "GET").toUpperCase();

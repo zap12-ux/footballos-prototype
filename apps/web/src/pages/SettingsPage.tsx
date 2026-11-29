@@ -111,7 +111,11 @@ export function SettingsPage() {
           <dt>Multi-factor sign-in</dt>
           <dd>{me.user.mfaEnabled ? 'On' : 'Off'}</dd>
         </dl>
-        <p className="small muted">MFA set-up and recovery codes are managed on the server (<code>/auth/mfa/setup</code>); the screen for it arrives with the API.</p>
+        <p className="small muted">
+          {me.user.mfaEnabled
+            ? 'Recovery codes were shown once, when set-up was completed. If you lose your phone, sign in with a recovery code or ask your head coach to reset your multi-factor sign-in.'
+            : 'Head coaches and coordinators are asked to set up an authenticator app at their first sign-in. Other roles are not asked to; ask your head coach if you need it.'}
+        </p>
       </section>
     </>
   );

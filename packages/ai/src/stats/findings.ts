@@ -23,6 +23,8 @@ interface Row {
   gameId: string;
   values: Partial<Record<LabelKey, string>>;
   evidence: Partial<Record<LabelKey, EvidenceRef[]>>;
+  /** True when the label behind that key is coach-reviewed (accepted or corrected). */
+  reviewed: Partial<Record<LabelKey, boolean>>;
   /** First exclusion reason per key (only for keys that were asked for). */
   keyExclusions: Partial<Record<LabelKey, ExclusionReason>>;
 }
@@ -46,12 +48,14 @@ function prepare(segments: StatSegment[], labels: Label[], keys: LabelKey[], opt
       segmentExcluded[seg.id] = ex;
       continue;
     }
-    const row: Row = { segmentId: seg.id, gameId: seg.gameId, values: {}, evidence: {}, keyExclusions: {} };
+    const row: Row = { segmentId: seg.id, gameId: seg.gameId, values: {}, evidence: {}, reviewed: {}, keyExclusions: {} };
     const byKey = idx.get(seg.id);
     for (const key of keys) {
       const r = resolveLabelValue(byKey?.get(key), opts.reviewBasis);
       if (r.excluded) row.keyExclusions[key] = r.excluded;
       else {
+        const status = byKey?.get(key)?.accepted.status;
+        row.reviewed[key] = status === "accepted" || status === "corrected";
         row.values[key] = r.value as string;
         row.evidence[key] = r.evidence;
       }
@@ -98,6 +102,7 @@ function build(
   prepared: Prepared,
   evidenceKey: LabelKey,
   opts: StatsOptions,
+  reviewKeys: readonly LabelKey[] = [evidenceKey],
 ): ScoutingFinding {
   const now = (opts.now ?? (() => new Date()))();
   const excludedAll: Record<string, string> = { ...prepared.segmentExcluded, ...excluded };
@@ -117,6 +122,7 @@ function build(
     excludedSegmentIds: Object.keys(excludedAll).sort(),
     excludedReason: excludedAll,
     reviewBasis: opts.reviewBasis,
+    reviewedCount: denominatorRows.filter((r) => reviewKeys.every((k) => r.reviewed[k] === true)).length,
     supportingEvidence: collectEvidence(numeratorRows, evidenceKey, opts.maxEvidence ?? 10),
     contraryEvidence: collectEvidence(
       denominatorRows.filter((r) => !numeratorRows.includes(r)),
@@ -182,6 +188,7 @@ export function playTypeByFormation(segments: StatSegment[], labels: Label[], op
           prepared,
           "play_type",
           opts,
+          ["formation_family", "play_type"],
         ),
       );
     }
@@ -226,6 +233,7 @@ export function tendencyBySituation(
             prepared,
             "play_type",
             opts,
+            [sk, "play_type"],
           ),
         );
       }

@@ -61,6 +61,15 @@ describe('config and logging', () => {
     expect(loadConfig({ COOKIE_SECURE: 'true' }).cookieSecure).toBe(true);
     expect(() => loadConfig({ FOOTBALLOS_ENV: 'staging' })).toThrow(/FOOTBALLOS_ENV/);
   });
+  it('the session cookie is Secure by default in production only, and an explicit COOKIE_SECURE always wins', () => {
+    const secret = 'a-test-session-secret-of-at-least-32-characters';
+    expect(loadConfig({}).cookieSecure).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'production', SESSION_SECRET: secret }).cookieSecure).toBe(true);
+    expect(loadConfig({ FOOTBALLOS_ENV: 'production', SESSION_SECRET: secret }).cookieSecure).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'production', SESSION_SECRET: secret, COOKIE_SECURE: 'false' }).cookieSecure).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'production', SESSION_SECRET: secret, COOKIE_SECURE: '0' }).cookieSecure).toBe(false);
+    expect(loadConfig({ COOKIE_SECURE: 'true' }).cookieSecure).toBe(true);
+  });
   it('log redaction hides credential-like fields', () => {
     expect(redact({ password: 'x', nested: { apiKey: 'y', ok: 1 }, unredacted_recovery_token: 'shown' })).toEqual({ password: '[redacted]', nested: { apiKey: '[redacted]', ok: 1 }, unredacted_recovery_token: 'shown' });
   });

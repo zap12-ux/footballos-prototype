@@ -7,7 +7,7 @@
 export interface AiConfig {
   /** Base URL of the Ollama server (`OLLAMA_HOST`, Ollama's own convention). */
   ollamaHost: string;
-  /** Ollama model tag, e.g. `qwen3-vl:4b`. Must be pulled (`ollama pull <tag>`) and support image input. */
+  /** Ollama model tag, e.g. `qwen3-vl:4b-instruct`. Must be pulled (`ollama pull <tag>`) and support image input. */
   model: string;
   /** Upper bound on response tokens for one labeling call (`num_predict`). */
   maxOutputTokens: number;
@@ -25,8 +25,10 @@ export const DEFAULT_OLLAMA_HOST = "http://127.0.0.1:11434";
 
 export const DEFAULT_AI_CONFIG: Readonly<AiConfig> = Object.freeze({
   ollamaHost: DEFAULT_OLLAMA_HOST,
-  // Qwen3-VL 4B fits an 8 GiB development machine; use `qwen3-vl:8b` on a server with 16 GiB or more.
-  model: "qwen3-vl:4b",
+  // Qwen3-VL 4B instruct fits an 8 GiB development machine; use `qwen3-vl:8b-instruct` on a server with 16 GiB or more.
+  // Use the instruct tags: the reasoning tags (`qwen3-vl:4b`, `qwen3-vl:8b`) ignore `think:false` in practice and return
+  // empty replies after spending the whole output budget thinking (D-020).
+  model: "qwen3-vl:4b-instruct",
   maxOutputTokens: 4096,
   maxFramesPerSegment: 12,
   maxSegmentsPerJob: 200,

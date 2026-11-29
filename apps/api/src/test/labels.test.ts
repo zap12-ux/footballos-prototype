@@ -7,7 +7,7 @@ import { FIXTURE_CLIPS, seedGame, uploadFile } from './media-helpers.js';
 import { mediaAssets } from '../db/schema.js';
 
 /** Nothing listens on port 1; connection refused is immediate. */
-const UNREACHABLE_OLLAMA = 'http://127.0.0.1:1';
+const UNREACHABLE_OLLAMA = 'http://127.0.0.1:59999';
 let t: TestApp;
 let alpha: Awaited<ReturnType<typeof seedTeamWithStaff>>;
 let beta: Awaited<ReturnType<typeof seedTeamWithStaff>>;
@@ -237,6 +237,9 @@ describe('§14.6 scouting from stored labels', () => {
     expect(inferredToo.body.sampleSize).toBe(3);
     const ff2 = inferredToo.body.findings.filter((f: any) => f.kind === 'formation_frequency');
     expect(ff2.map((f: any) => [f.statement.match(/"([^"]+)"/)![1], f.numerator, f.denominator]).sort()).toEqual([['spread', 2, 3], ['trips right', 1, 3]]);
+    // reviewedCount: every reviewed_only snap is coach-reviewed; the inferred-only snap is a model proposal
+    expect(ff.map((f: any) => [f.denominator, f.reviewedCount])).toEqual([[2, 2], [2, 2]]);
+    expect(ff2.map((f: any) => [f.statement.match(/"([^"]+)"/)![1], f.denominator, f.reviewedCount]).sort()).toEqual([['spread', 3, 2], ['trips right', 3, 2]]);
     const ptf = reviewed.body.findings.find((f: any) => f.kind === 'play_type_by_formation');
     expect(ptf).toMatchObject({ numerator: 1, denominator: 1, percent: 100 });
     expect(ptf.supportingEvidence[0].assetId).toBe(assetId);
@@ -253,6 +256,7 @@ describe('§14.6 scouting from stored labels', () => {
     const snap = await call(t, 'POST', `${base}/snapshots`, { title: 'Week 1 (demo)', unit: 'offense', reviewBasis: 'includes_inferred' }, alpha.oc.cookie);
     expect(snap.status).toBe(201);
     expect(snap.body.snapshot.findings.length).toBe(inferredToo.body.findings.length);
+    expect(snap.body.snapshot.findings.map((f: any) => f.reviewedCount)).toEqual(inferredToo.body.findings.map((f: any) => f.reviewedCount));
     expect(snap.body.snapshot.inputsHash).toBe(inferredToo.body.inputsHash);
     expect(snap.body.snapshot.generatedBy).toBe(alpha.oc.user.id);
     const list = await call(t, 'GET', `${base}/snapshots`, undefined, alpha.vw.cookie);

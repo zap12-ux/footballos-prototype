@@ -236,7 +236,7 @@ export const segments: PlaySegment[] = Array.from({ length: 48 }, (_, i) => {
   const start = 120 + i * 128.5;
   const reviewStatus: PlaySegment['reviewStatus'] = i < 31 ? 'accepted' : i === 40 ? 'rejected' : 'proposed';
   return {
-    id: `seg-westmoor-1-${i + 1}`, teamId: T, assetId: 'asset-westmoor-1', gameId: 'game-w10', index: i + 1,
+    id: `seg-westmoor-1-${i + 1}`, teamId: T, assetId: 'asset-westmoor-1', gameId: 'game-w10', index: i,
     startSec: Math.round(start * 10) / 10, endSec: Math.round((start + 7.4) * 10) / 10,
     origin: i === 17 ? 'coach_split' : 'proposed', reviewStatus, supersededBy: [], version: 1,
     createdAt: '2026-10-21T19:40:00.000Z', updatedAt: '2026-10-22T13:00:00.000Z',
@@ -268,18 +268,21 @@ function finding(
 
 export const findings: ScoutingFinding[] = [
   finding('f-1', 'opp-westmoor', 'offense', 'formation_frequency', 'Westmoor lines up in a trips formation on first down.', 19, 54, 'reviewed_only', {
+    reviewedCount: 54,
     supportingEvidence: [ev(snapSec(2), 'Trips right, 1st and 10'), ev(snapSec(15), 'Trips left, 1st and 10')],
     excludedSegmentIds: ['seg-westmoor-1-33', 'seg-westmoor-1-34'], excludedReason: { 'seg-westmoor-1-33': 'formation label not reviewed', 'seg-westmoor-1-34': 'far-side receivers hidden' },
   }),
   finding('f-2', 'opp-westmoor', 'offense', 'tendency_by_situation', 'On second down with 3 yards or fewer to go, Westmoor runs the ball.', 9, 11, 'includes_inferred', {
+    reviewedCount: 6,
     supportingEvidence: [ev(snapSec(19, 2.0), '2nd and 2, inside zone')], contraryEvidence: [ev(snapSec(31, 2.0), '2nd and 1, quick pass to the flat')],
   }),
   finding('f-3', 'opp-westmoor', 'offense', 'play_type_by_formation', 'From 12 personnel, Westmoor passes.', 6, 17, 'reviewed_only', { supportingEvidence: [ev(snapSec(26))] }),
   finding('f-4', 'opp-westmoor', 'offense', 'uncertain', 'Westmoor may favour screens on third and long; the sample is too small to call a tendency.', 3, 7, 'includes_inferred', {
     excludedReason: { 'seg-westmoor-1-41': 'down and distance not visible' }, excludedSegmentIds: ['seg-westmoor-1-41'],
   }),
-  finding('f-5', 'opp-westmoor', 'defense', 'formation_frequency', 'Against 11 personnel, Westmoor shows an even front.', 31, 44, 'reviewed_only', { supportingEvidence: [ev(640.0)] }),
-  finding('f-6', 'opp-westmoor', 'defense', 'strength', 'Westmoor brings a fifth rusher on third and 7 or more.', 8, 13, 'includes_inferred'),
+  finding('f-5', 'opp-westmoor', 'defense', 'formation_frequency', 'Against 11 personnel, Westmoor shows an even front.', 31, 44, 'reviewed_only', {
+    reviewedCount: 44, supportingEvidence: [ev(640.0)] }),
+  finding('f-6', 'opp-westmoor', 'defense', 'strength', 'Westmoor brings a fifth rusher on third and 7 or more.', 8, 13, 'includes_inferred', { reviewedCount: 0 }),
   finding('f-7', 'opp-westmoor', 'defense', 'weakness', 'The boundary corner plays off coverage against a single receiver.', 14, 22, 'reviewed_only', { contraryEvidence: [ev(snapSec(40), 'Press at the goal line')] }),
   finding('f-8', 'opp-westmoor', 'defense', 'uncertain', 'Westmoor may rotate the safety late toward trips; the camera framing hides the far safety on most of these snaps.', 4, 9, 'includes_inferred', {
     excludedReason: { 'seg-westmoor-1-12': 'far safety outside the frame' }, excludedSegmentIds: ['seg-westmoor-1-12'],
@@ -549,11 +552,11 @@ export const provenance: ModelProvenance[] = Array.from({ length: INFERRED_SEGME
 
 export const labels: Label[] = segments.flatMap((segment) =>
   DEMO_LABEL_KEYS.map((key): Label => {
-    const inferred = segment.index <= INFERRED_SEGMENTS ? inferredFor(segment.index, key) : null;
-    const accepted = acceptedFor(segment.index, key, inferred);
+    const inferred = (segment.index + 1) <= INFERRED_SEGMENTS ? inferredFor(segment.index + 1, key) : null;
+    const accepted = acceptedFor(segment.index + 1, key, inferred);
     return {
-      id: `label-${segment.index}-${key}`, teamId: T, segmentId: segment.id, key, inferred, accepted,
-      provenanceId: inferred ? `prov-westmoor-1-${segment.index}` : null,
+      id: `label-${segment.index + 1}-${key}`, teamId: T, segmentId: segment.id, key, inferred, accepted,
+      provenanceId: inferred ? `prov-westmoor-1-${segment.index + 1}` : null,
       version: accepted.status === 'inferred' || accepted.status === 'unknown' ? 1 : 2,
       createdAt: inferred ? LABELED_AT : '2026-10-21T19:40:00.000Z', updatedAt: accepted.at ?? (inferred ? LABELED_AT : '2026-10-21T19:40:00.000Z'),
     };

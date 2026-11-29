@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { useApi, useAction, useResource } from '../api/hooks';
 import { ROLE_LABELS, UNIT_LABELS, type Role, type Unit } from '../api/contracts';
 import { useMe } from '../auth/AuthContext';
-import { DataState, EmptyState, PageHeader, SaveStatus, formatDate } from '../components/shell/ui';
+import { DataState, EmptyState, PageHeader, SaveStatus, formatDate, TableScroll } from '../components/shell/ui';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
 const ROLES: Role[] = ['head_coach', 'coordinator', 'position_coach', 'analyst', 'viewer'];
@@ -45,7 +45,7 @@ export function StaffPage() {
             <div className="staff-layout">
               <section className="card" aria-labelledby="members-heading">
                 <h2 id="members-heading">Members ({d.members.length})</h2>
-                <div className="table-scroll">
+                <TableScroll label="Members">
                   <table>
                     <thead>
                       <tr>
@@ -88,7 +88,7 @@ export function StaffPage() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableScroll>
                 <SaveStatus status={toggleActive.status} error={toggleActive.error} />
               </section>
 

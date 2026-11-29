@@ -50,8 +50,19 @@ function EvidenceList({ label, items, href, emptyText }: { label: string; items:
   );
 }
 
+/** HC-04: how many counted snaps are coach-reviewed versus model proposals. Never changes a count. */
+export function reviewMixNote(f: Pick<ScoutingFinding, 'reviewBasis' | 'reviewedCount' | 'denominator'>): string | null {
+  if (f.reviewBasis !== 'includes_inferred' || f.reviewedCount === undefined) return null;
+  if (f.reviewedCount > 0 && f.reviewedCount < f.denominator) {
+    return `Mixed: ${f.reviewedCount} of ${f.denominator} snaps are coach-reviewed; ${f.denominator - f.reviewedCount} are model proposals not yet reviewed.`;
+  }
+  if (f.reviewedCount === 0 && f.denominator > 0) return `Model proposals only: none of these ${f.denominator} snaps is coach-reviewed.`;
+  return null;
+}
+
 export function FindingCard({ finding, href }: { finding: ScoutingFinding; href: (path: string) => string }) {
   const excluded = Object.entries(finding.excludedReason);
+  const reviewNote = reviewMixNote(finding);
   return (
     <article className={`card finding kind-${finding.kind}`} aria-labelledby={`${finding.id}-h`}>
       <div className="finding-head">
@@ -60,6 +71,11 @@ export function FindingCard({ finding, href }: { finding: ScoutingFinding; href:
           {finding.reviewBasis === 'reviewed_only' ? 'Reviewed labels only' : 'Includes unreviewed labels'}
         </span>
       </div>
+      {reviewNote ? (
+        <p className="small" data-testid="review-mix">
+          {reviewNote}
+        </p>
+      ) : null}
       <h3 id={`${finding.id}-h`}>{finding.statement}</h3>
       <p className="finding-count" data-testid="finding-count">
         <strong>

@@ -16,7 +16,7 @@ import { hc } from 'hono/client';
 import type { AppType } from '@footballos/api';
 import type { Api, Me, SignInResult } from './api';
 import { ApiError } from './api';
-import type { ErrorEnvelope, GamePlanResponse, PlanComment, PlanVersionResponse, ScheduledGame } from './contracts';
+import type { AssistantAskResponse, ErrorEnvelope, GamePlanResponse, PlanComment, PlanVersionResponse, ScheduledGame } from './contracts';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -30,7 +30,7 @@ interface RawAuthState {
 }
 
 function toMe(raw: RawAuthState): Me {
-  return { user: raw.user, mfaVerified: !raw.mfaRequired, memberships: raw.memberships };
+  return { user: raw.user, mfaVerified: !raw.mfaRequired, mfaEnrollmentRequired: raw.mfaEnrollmentRequired, memberships: raw.memberships };
 }
 
 export interface HttpApiOptions {
@@ -259,6 +259,9 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
       submit: async (versionId) => (await raw<PlanVersionResponse>('POST', `/plan-versions/${versionId}/submit`)).version,
       approve: async (versionId, input = {}) => (await raw<PlanVersionResponse>('POST', `/plan-versions/${versionId}/approve`, input)).version,
       comment: async (versionId, input) => (await raw<{ comment: PlanComment }>('POST', `/plan-versions/${versionId}/comments`, input)).comment,
+    },
+    assistant: {
+      ask: (teamId, input) => raw<AssistantAskResponse>('POST', `/teams/${teamId}/assistant`, input),
     },
     playbook: {
       documents: (teamId, unit) => rawList(`/teams/${teamId}/playbook/documents${q({ unit })}`),

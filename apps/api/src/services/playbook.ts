@@ -10,7 +10,7 @@ import { concepts, mediaAssets, modelProvenance, playbookDocuments, playbookPage
 import { errors } from '../errors.js';
 import type { ExtractDocumentJobResult, ProposeResult } from '../libs/index.js';
 import { writeAudit } from './audit.js';
-import { deleteAsset, type AssetRow, type DocumentJobInput, type DocumentRow } from './media.js';
+import { deleteAsset, enqueueDocumentExtraction, type AssetRow, type DocumentJobInput, type DocumentRow } from './media.js';
 import { keyFor } from './storage.js';
 
 export type PageRow = typeof playbookPages.$inferSelect;
@@ -83,6 +83,28 @@ export function deleteDocument(ctx: AppContext, actorUserId: string, doc: Docume
   writeAudit(ctx, { teamId: doc.teamId, actorUserId, action: 'playbook.document_deleted', targetType: 'playbook_document', targetId: doc.id, details: { title: doc.title, unit: doc.unit, pageCount: doc.pageCount } });
 }
 
+/**
+ * Re-runs extraction for a document (§15.1). 409 while a run is pending or the file is deleted. The new job carries
+ * a nonce so the sha256 + config idempotency key does not return the finished first job.
+ */
+export async function rerunExtraction(ctx: AppContext, actorUserId: string, doc: DocumentRow): Promise<Job> {
+  const asset = ctx.db.select().from(mediaAssets).where(eq(mediaAssets.id, doc.assetId)).get();
+  if (!asset || asset.status === 'deleted') throw errors.conflict('The document file was deleted; upload it again', { reason: 'deleted' });
+  // Atomic claim first: only one caller moves review/extracted/failed -> extracting; the loser gets 409.
+  const claim = ctx.db.update(playbookDocuments).set({ status: 'extracting', updatedAt: ctx.now().toISOString() })
+    .where(and(eq(playbookDocuments.id, doc.id), inArray(playbookDocuments.status, ['review', 'extracted', 'failed']))).run();
+  if (claim.changes !== 1) throw errors.conflict('An extraction is already running for this document', { reason: 'already_running' });
+  let job: Job;
+  try {
+    job = await enqueueDocumentExtraction(ctx, asset, actorUserId, { rerun: true });
+  } catch (err) {
+    ctx.db.update(playbookDocuments).set({ status: doc.status, updatedAt: ctx.now().toISOString() }).where(eq(playbookDocuments.id, doc.id)).run();
+    throw err;
+  }
+  writeAudit(ctx, { teamId: doc.teamId, actorUserId, action: 'playbook.extraction_rerun', targetType: 'playbook_document', targetId: doc.id, details: { documentId: doc.id, jobId: job.id } });
+  return job;
+}
+
 // Extraction persistence (worker hook, inside the job's transaction) ---------------------------------
 
 function seasonForProposals(tx: Db, teamId: string): string | null {
@@ -143,17 +165,23 @@ export function persistExtraction(ctx: AppContext, tx: Db, job: Job, result: Ext
   let conceptsProposed = 0;
   let termsProposed = 0;
   const total = result.proposals.concepts.length + result.proposals.terms.length;
+  // Re-running replaces this document's undecided, unedited proposals (also when the new run proposes nothing).
+  // A coach edit bumps `version` past 1, so an edited proposal (still 'proposed') is kept and not re-proposed.
+  tx.delete(concepts).where(and(eq(concepts.documentId, doc.id), eq(concepts.status, 'proposed'), eq(concepts.version, 1))).run();
+  tx.delete(terms).where(and(eq(terms.documentId, doc.id), eq(terms.status, 'proposed'), eq(terms.version, 1))).run();
   if (total > 0) {
     const version = draftVersionForProposals(tx, doc, nowIso);
     if (!version) {
       warnings.push('No season exists for this team, so the proposals could not be stored; create a season and re-run the extraction.');
     } else {
-      // Re-running an extraction replaces only this document's proposals that no coach has decided.
-      tx.delete(concepts).where(and(eq(concepts.documentId, doc.id), eq(concepts.status, 'proposed'))).run();
-      tx.delete(terms).where(and(eq(terms.documentId, doc.id), eq(terms.status, 'proposed'))).run();
+      // Skip any new proposal matching a surviving row of this document (any status, any version), normalized for case and whitespace.
+      const norm = (x: string) => x.trim().replace(/\s+/g, ' ').toLowerCase();
+      const keptConcepts = new Set(tx.select().from(concepts).where(eq(concepts.documentId, doc.id)).all().map((r) => norm(r.name)));
+      const keptTerms = new Set(tx.select().from(terms).where(eq(terms.documentId, doc.id)).all().map((r) => norm(r.term)));
       const toSources = (src: { pageNumber: number; excerpt: string | null }[]): SourceRef[] =>
         src.map((s) => ({ documentId: doc.id, pageNumber: s.pageNumber, bbox: null, excerpt: s.excerpt ? s.excerpt.slice(0, 2000) : null }));
       for (const c of result.proposals.concepts) {
+        if (keptConcepts.has(norm(c.name.slice(0, 120)))) continue;
         tx.insert(concepts).values({
           id: crypto.randomUUID(), teamId: doc.teamId, versionId: version.id, documentId: doc.id, name: c.name.slice(0, 120), kind: c.kind, description: c.description.slice(0, 4000),
           installed: false, sources: toSources(c.sources), status: 'proposed', basis: c.basis, note: c.note.slice(0, 2000), decidedBy: null, decidedAt: null, version: 1, createdAt: nowIso, updatedAt: nowIso,
@@ -161,6 +189,7 @@ export function persistExtraction(ctx: AppContext, tx: Db, job: Job, result: Ext
         conceptsProposed++;
       }
       for (const t of result.proposals.terms) {
+        if (keptTerms.has(norm(t.term.slice(0, 120)))) continue;
         tx.insert(terms).values({
           id: crypto.randomUUID(), teamId: doc.teamId, versionId: version.id, documentId: doc.id, term: t.term.slice(0, 120), definition: t.definition.slice(0, 4000),
           sources: toSources(t.sources), status: 'proposed', basis: t.basis, note: t.note.slice(0, 2000), decidedBy: null, decidedAt: null, version: 1, createdAt: nowIso, updatedAt: nowIso,
@@ -188,6 +217,17 @@ export function markExtractionFailed(ctx: AppContext, tx: Db, job: Job, message:
   const doc = tx.select().from(playbookDocuments).where(eq(playbookDocuments.id, input.documentId)).get();
   if (!doc) return;
   const summary: ExtractionSummary = { basis: 'none', note: `Extraction failed: ${message}`, warnings: [], conceptsProposed: 0, termsProposed: 0, pagesWithoutText: 0 };
+  tx.update(playbookDocuments).set({ status: 'failed', extraction: summary, updatedAt: ctx.now().toISOString() }).where(eq(playbookDocuments.id, doc.id)).run();
+}
+
+/** A canceled extraction never leaves the document 'extracting': back to 'review' when pages exist, else 'failed'. */
+export function markExtractionCanceled(ctx: AppContext, tx: Db, job: Job): void {
+  const input = job.input as DocumentJobInput;
+  const doc = tx.select().from(playbookDocuments).where(eq(playbookDocuments.id, input.documentId)).get();
+  if (!doc || doc.status !== 'extracting') return;
+  const hasPages = tx.select().from(playbookPages).where(eq(playbookPages.documentId, doc.id)).limit(1).all().length > 0;
+  if (hasPages) { tx.update(playbookDocuments).set({ status: 'review', updatedAt: ctx.now().toISOString() }).where(eq(playbookDocuments.id, doc.id)).run(); return; }
+  const summary: ExtractionSummary = { basis: 'none', note: 'Extraction was canceled.', warnings: [], conceptsProposed: 0, termsProposed: 0, pagesWithoutText: 0 };
   tx.update(playbookDocuments).set({ status: 'failed', extraction: summary, updatedAt: ctx.now().toISOString() }).where(eq(playbookDocuments.id, doc.id)).run();
 }
 

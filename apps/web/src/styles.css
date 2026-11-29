@@ -622,3 +622,15 @@ details.card.help[open] > summary { margin-bottom: 8px; }
   .review-grid { grid-template-columns: minmax(0, 1fr); }
   .review-context .review-nav { margin-left: 0; width: 100%; }
 }
+
+/* Touch targets: buttons, chips and radio rows reach 40px at tablet-portrait and phone widths.
+   Text-style link buttons stay inline. Appended last so it wins over the smaller per-component sizes above. */
+@media (max-width: 960px) {
+  button:not(.link),
+  .btn,
+  .chip,
+  .radio-row label,
+  .review-context .review-nav button { min-height: 40px; }
+  /* A link that stands alone on its line (empty-state call to action) gets a 40px tap area without changing how it looks. */
+  p > a:only-child { display: inline-block; padding: 10px 0; }
+}

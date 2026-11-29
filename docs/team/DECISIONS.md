@@ -194,3 +194,110 @@ job non-retryably with `provider_unavailable` naming the fix (`ollama serve`, `o
 A static GitHub Pages deploy of the web app no longer makes sense (sign-in needs the API);
 `deploy.yml` on `main` is untouched for the prototype. Model quality on real film is
 unmeasured (EVALUATION_PLAN still applies); the 8 GiB development Mac runs the 4b model on CPU.
+
+## D-016 · 2026-11-28 · Module 13 demo model and host; playbook upload by unit
+**Decision.** The code default model stays `qwen3-vl:4b` (D-015). For the Module 13 demo the owner runs
+`qwen3-vl:8b` by setting `FOOTBALLOS_AI_MODEL`. Ollama runs on a rented single-GPU server and listens on that
+server's loopback only. The API and web app run on the developer's laptop, which reaches Ollama through an SSH
+tunnel on a non-default local port (the laptop's own Ollama keeps its default port, so `OLLAMA_HOST` must name the
+tunnel port in the untracked `apps/api/.env`). The laptop never runs inference. The Playbook page accepts document
+uploads filed under a unit; the unit selector follows the active unit tab (patch V3, tested, not yet on
+`integration`).
+**Why.** The 4B model fits an 8 GiB laptop but the owner wants the larger model for the demo, and the laptop has
+no GPU. Playbook upload was missing from the scope A flow.
+**Consequences.** Frames sent for inference leave the laptop for the rented server, so only the credited clips in
+`fixtures/media/clips` are intended to go there, and real game footage stays off it until the owner confirms the
+footage approval (backlog item 3). The server's model store is on its local disk and is lost on a reset, so the
+model must be pulled again. Server identifiers and the tunnel command are deliberately not recorded in this
+repository. This entry records the owner's set-up as described to the assistant; the live run through the app has
+not been done yet.
+
+## D-019 · 2026-11-29 · Demo model tag is qwen3-vl:8b-instruct (supersedes the tag in D-016); first live run recorded
+**Decision.** For the demo, `FOOTBALLOS_AI_MODEL` is `qwen3-vl:8b-instruct`, not `qwen3-vl:8b`. The code default and
+the rest of D-016 (tunnel, loopback-only Ollama, laptop never runs inference) are unchanged.
+**Why.** The first two live runs on the Mac, with `qwen3-vl:8b` (Ollama 0.40.19 on a rented A40), ended with
+`truncated_output: response hit num_predict` at both 4096 and 16384 tokens, so no labels were produced. A direct test
+on the server showed why: with `think: false` the `qwen3-vl:8b` build still wrote about 1,000 characters of hidden
+reasoning before a one-word answer, so it ignores the setting the app sends. The `8b-instruct` build wrote no
+reasoning for the same test.
+**Evidence (live, 2026-11-29).** One clip, `play-1.mp4` (credited fixture, 6 s, one proposed play), through the web app
+and API on the Mac and a tunnel to the server: 12 label proposals, 4,112 input and 1,145 output tokens, 23.3 s, cost
+$0. A second run later the same day, on the code with `mac-delta-final.patch` applied, took 20.7 s and returned the
+same 12 values (12 labels, 0 skipped segments). The `qwen3-vl:8b` runs took 2 min 20 s and 3 min 45 s and produced nothing. **Not established:** accuracy (no coach
+labels were compared; the values were not reviewed, and some, such as I-form with 11 personnel and down, distance and
+field position from a 4 s clip, look doubtful), and behavior on more clips.
+**Consequences.** The job is recorded as "Succeeded" and the page shows "no model output" when a segment is skipped
+for truncation; the reason is in the job record only. That should be surfaced to the coach (backlog). The server has no
+persistent volume in this setup, so stopping it loses Ollama and both models; setting it up again is about 10 minutes.
+
+## D-017 · 2026-11-29 · MFA enrollment offers a QR code, drawn in the browser by an in-repo encoder
+**Decision.** The first-sign-in MFA page (`/enroll-mfa`, `EnrollMfaPage.tsx`) gains a "Show QR code" toggle next to
+the typed setup key, the "Copy key" button and the `otpauth://` link, which all stay. The code is drawn from the
+`otpauthUrl` that `POST /auth/mfa/setup` already returns, by a small encoder in
+`apps/web/src/components/qr/` (QR byte mode, error-correction level M, versions 1 to 10, so up to 213 bytes). It
+adds no dependency and no API or contract change. If a URL is ever too long, the toggle is not shown and the typed
+key remains.
+**Why.** Typing a 32-character base32 key by hand is error-prone: authenticator apps reject a key that contains
+0, 1, 8, 9 or a mistyped letter. When the owner set up the first head coach on 2026-11-29, Google Authenticator
+reported an invalid key for the typed key (the cause was not established; the API's key was checked and is valid
+base32, so a transcription slip is the likely one). Scanning avoids transcription. An in-repo encoder was chosen over a package so that `package.json` and
+the lockfile stay untouched while the patch stack is in flight, and so that the secret is never sent to a
+third-party image service or script.
+**Consequences.** The QR is always black on white, even in dark theme, because scanners need that contrast. Anyone
+who can see the screen can add the key, and the page says so. The encoder is a new piece of security-adjacent code
+that the project now owns; it is covered by unit tests (a recorded matrix, size and structure checks, the 213/214
+byte limit, the toggle) and was checked once against an independent decoder (macOS CoreImage) on versions 1, 2, 8
+and 10, UTF-8 text and a full 213-byte payload. On 2026-11-29 the owner scanned the code on the running app with
+Google Authenticator and the Confirm step succeeded (reported by the owner; no recording or screenshot is kept).
+Other authenticator apps and a recorded walk of the page have not been done.
+
+## D-018 · 2026-11-29 · Schedule import reads Excel, PDF and CSV files, with no new dependency
+**Decision.** The Schedule page's import card accepts an `.xlsx`, `.pdf` or `.csv` file (up to 5 MB) as well as
+pasted CSV. The web app posts the raw file to a new route, `POST /teams/:teamId/schedule-imports/file?seasonId=&filename=`;
+the API converts it to the CSV text the importer already validates, and the coach sees the same preview (rows,
+per-row errors, apply or discard) plus plain-language notes on how the file was read. Contract first:
+`ScheduleFileImportQuery`, `ScheduleFileImportResponse` and `SCHEDULE_FILE_MAX_BYTES` in
+`packages/contracts/src/team.ts`. No database change. The web client is `apps/web/src/api/scheduleFile.ts`, which
+(like `setup.ts`) calls the route directly and does not touch the protected `api.ts` or `http.ts`.
+*Excel:* an in-repo reader (`apps/api/src/services/xlsx.ts`, Node's zlib) takes the first visible sheet with data,
+finds the header row within the first 40 rows (it needs an Opponent column), and turns date, time and date-time
+cells and text such as "Fri, Sep 11" into `YYYY-MM-DD` and `HH:MM`; a missing year is taken from the season.
+Limits: 500 zip parts, 20 MB per inflated part, 2000 rows by 60 columns. `.xls` is refused with Save-As steps.
+*PDF:* the existing `extractDocument` (text layer, OCR for pages without one) then a line parser
+(`services/schedule-file.ts`): a line needs a date and an opponent; week, time and home/away are picked up when
+present; at most 12 pages and 90 seconds.
+**Why.** Typing a season in by hand is slow, and schedules arrive as spreadsheets or PDFs. Reusing the CSV importer
+keeps one validation path ("preview first, nothing is saved until apply") and needs no schema change. As in D-017,
+an in-repo reader was chosen over a package so `package.json` and the lockfile stay untouched during the patch stack.
+**Consequences.** PDF reading is heuristic because layouts vary: the response always carries a "check every row"
+warning, and apply stays blocked while any row has an error. Scanned PDFs depend on OCR and are less accurate.
+Excel formulas are not evaluated, merged cells are not expanded, and only one sheet is read. Old `.xls` and Apple
+Numbers files are not supported. The uploaded file is not kept; only the converted rows are stored, as with CSV.
+Evidence: tests that build a real `.xlsx` and a real PDF from invented team names, and call the route as different
+roles. Not done: running real schedule files through it (none are in the repository, and the owner's own schedule
+has not been tried), an OCR test on a scanned schedule, and a recorded walk of the page.
+
+## D-020 · 2026-11-29 · Reasoning tags of Qwen3-VL are not supported; empty and reasoning-only replies are reported plainly
+**Decision.** (The demo model choice itself is also recorded in D-019.) The default model is `qwen3-vl:4b-instruct` and the Module 13 demo model is `qwen3-vl:8b-instruct`. The
+reasoning tags `qwen3-vl:4b` and `qwen3-vl:8b` are not used. This supersedes the tags named in D-015 and D-016.
+Also: an empty model reply is reported as such (not as invalid JSON). A reply with reasoning text and no answer fails the
+whole job at once (reason `model_reasoning_only`, not retried, not skipped per segment), because a retry or a larger
+budget cannot fix it and skipping every segment would end the job as a success with no labels.
+**Why.** A direct test on Ollama 0.40.19 (CPU, 2026-11-29) showed `qwen3-vl:4b`, which lists the `thinking`
+capability, ignores `think: false`: 64 tokens all went to `message.thinking` and `content` stayed empty until
+`num_predict` ran out. `qwen3-vl:4b-instruct` (no `thinking` capability) answered in 2 tokens. The 8B reasoning tag
+is the same family and was expected (not measured) to fail the same way on the demo server. The measurement came from a
+cloud session, so it is not reproducible from this repository alone. The 8B instruct tag exists on the
+registry (6.19 GB). Not measured: label quality of either variant.
+**Consequences.** The owner changes `FOOTBALLOS_AI_MODEL` in the untracked `.env`. The server pulls
+`qwen3-vl:8b-instruct`. Earlier notes and the deck that say `qwen3-vl:8b` need the new tag. Only the 4B pair was
+tested live in the cloud; the 8B instruct tag was run live on the Mac the same day (D-019).
+
+## D-021 · 2026-11-29 · The session cookie is Secure by default in production
+**Decision.** `COOKIE_SECURE`, when unset, is now true if `NODE_ENV` or `FOOTBALLOS_ENV` is `production` and false
+otherwise. An explicit `COOKIE_SECURE=true|false` always wins. `.env.example` no longer sets it.
+**Why.** It used to default to false even in production, so a production deployment that forgot the setting served
+the session cookie without the Secure flag (found in the production-mode check of 2026-11-29). Owner decision.
+**Consequences.** A production build served over plain http, for example on a laptop, will not keep its session
+unless `COOKIE_SECURE=false` is set. Development is unchanged (false), because some browsers refuse Secure cookies
+over plain http on localhost. An existing untracked `.env` that already says `COOKIE_SECURE=false` keeps that value.

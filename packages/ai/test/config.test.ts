@@ -5,7 +5,7 @@ describe("config", () => {
   it("defaults to the local Ollama server and the documented 4B vision model", () => {
     const c = loadAiConfig({});
     expect(c.ollamaHost).toBe("http://127.0.0.1:11434");
-    expect(c.model).toBe("qwen3-vl:4b");
+    expect(c.model).toBe("qwen3-vl:4b-instruct");
     expect(c.requestTimeoutMs).toBe(300_000);
     expect(c.keepAlive).toBe("10m");
     expect(c).toEqual(DEFAULT_AI_CONFIG);

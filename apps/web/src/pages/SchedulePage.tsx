@@ -1,8 +1,11 @@
-import { Fragment, useId, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useApi, useAction } from '../api/hooks';
 import { seasonRecord, type GameKind, type GameLocation, type GameStatus, type ScheduleImport, type ScheduledGame } from '../api/contracts';
-import { EmptyState, PageHeader, SaveStatus, StatusBadge, formatDateTime, humanize } from '../components/shell/ui';
+import { EmptyState, PageHeader, SaveStatus, StatusBadge, formatDateTime, humanize, TableScroll } from '../components/shell/ui';
 import { useWorkspace } from '../workspace/WorkspaceContext';
+import { setupApi } from '../api/setup';
+import { SCHEDULE_FILE_MAX_MB, scheduleFileApi } from '../api/scheduleFile';
+import { setupSession, useSetupSession } from '../workspace/setupSession';
 
 const KINDS: GameKind[] = ['regular', 'scrimmage', 'playoff', 'bye', 'other'];
 const LOCATIONS: GameLocation[] = ['home', 'away', 'neutral'];
@@ -19,6 +22,88 @@ function fromLocalInput(value: string): string | null {
   if (!value) return null;
   const t = Date.parse(value);
   return Number.isNaN(t) ? null : new Date(t).toISOString();
+}
+
+/**
+ * A new team starts with no season and no opponents; these two short forms are how the first game becomes possible.
+ * The panel stays open after an add (so the coach can enter every opponent) until "Done", and its confirmation and
+ * focus live in `setupSession` because adding reloads the workspace, which remounts the page.
+ */
+function SetupPanel() {
+  const ws = useWorkspace();
+  const session = useSetupSession();
+  const id = useId();
+  const year = new Date().getFullYear();
+  const [label, setLabel] = useState(String(year));
+  const [starts, setStarts] = useState(`${year}-08-01`);
+  const [ends, setEnds] = useState(`${year}-12-31`);
+  const [opponent, setOpponent] = useState('');
+  const [short, setShort] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const opponentRef = useRef<HTMLInputElement>(null);
+  const teamId = ws.team?.id;
+  const need = ws.seasons.length === 0 || ws.opponents.length === 0;
+  const open = !!teamId && session.open && session.teamId === teamId;
+  const focusTarget = open ? session.focus : null;
+
+  // After an add the workspace reloads (the page may remount while it does). Focus the confirmation once the
+  // reloaded lists have landed, and go straight to the opponent field when asked to from the game form.
+  useEffect(() => {
+    if (!focusTarget) return;
+    const stale = session.stale;
+    if (stale && ws.seasons === stale.seasons && ws.opponents === stale.opponents) return;
+    (focusTarget === 'notice' ? noticeRef.current : opponentRef.current)?.focus();
+    setupSession.focused();
+  }, [focusTarget, ws.seasons, ws.opponents]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!teamId || (!need && !open)) return null;
+
+  // One add at a time: a second tap while the first is on its way would create a duplicate.
+  const run = async (notice: string, fn: () => Promise<unknown>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      setupSession.added(teamId, notice, { seasons: ws.seasons, opponents: ws.opponents });
+      ws.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>Set up your season</h2>
+      <p className="muted">
+        {need ? 'Add a season and the opponents you will play. Then add games below.' : 'Add the rest of the opponents you will play, then press Done.'}
+      </p>
+      {ws.seasons.length === 0 ? (
+        <form className="field-grid" aria-label="Add a season" onSubmit={(e) => { e.preventDefault(); void run('Season added.', () => setupApi.createSeason(teamId, { label: label.trim(), startsOn: starts, endsOn: ends, isCurrent: true })); }}>
+          <label htmlFor={`${id}-l`}>Season name<input id={`${id}-l`} type="text" value={label} onChange={(e) => setLabel(e.target.value)} required /></label>
+          <label htmlFor={`${id}-s`}>Starts<input id={`${id}-s`} type="date" value={starts} onChange={(e) => setStarts(e.target.value)} required /></label>
+          <label htmlFor={`${id}-e`}>Ends<input id={`${id}-e`} type="date" value={ends} onChange={(e) => setEnds(e.target.value)} required /></label>
+          <div className="btn-row"><button type="submit" className="primary" disabled={busy}>{busy ? 'Adding…' : 'Add season'}</button></div>
+        </form>
+      ) : null}
+      <form className="field-grid" aria-label="Add an opponent" onSubmit={(e) => { e.preventDefault(); const name = opponent.trim(); void run(`Added ${name}.`, async () => { await setupApi.createOpponent(teamId, { name, shortName: short.trim() || undefined }); setOpponent(''); setShort(''); }); }}>
+        <label htmlFor={`${id}-o`}>Opponent name<input id={`${id}-o`} ref={opponentRef} type="text" value={opponent} onChange={(e) => setOpponent(e.target.value)} required /></label>
+        <label htmlFor={`${id}-os`}>Short name (optional)<input id={`${id}-os`} type="text" value={short} onChange={(e) => setShort(e.target.value)} maxLength={32} /></label>
+        <div className="btn-row"><button type="submit" className="primary" disabled={busy}>{busy ? 'Adding…' : 'Add opponent'}</button></div>
+      </form>
+      {error ? <p className="field-error" role="alert">{error}</p> : null}
+      {open && session.notice ? <p className="small" role="status" tabIndex={-1} ref={noticeRef}>{session.notice}</p> : null}
+      {ws.opponents.length ? <p className="small muted">Opponents so far: {ws.opponents.map((o) => o.shortName).join(', ')}.</p> : null}
+      {!need ? <div className="btn-row"><button type="button" onClick={() => setupSession.close()}>Done</button></div> : null}
+    </section>
+  );
 }
 
 function GameEditor({ game, onDone }: { game: ScheduledGame; onDone: () => void }) {
@@ -183,6 +268,14 @@ function AddGameForm() {
           <input id={`${id}-when`} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
         </label>
       </div>
+      {kind !== 'bye' && ws.team ? (
+        <p className="small muted">
+          Opponent not on the list?{' '}
+          <button type="button" className="link small" onClick={() => setupSession.openForOpponent(ws.team!.id)}>
+            Add an opponent
+          </button>
+        </p>
+      ) : null}
       <div className="btn-row">
         <button type="submit" className="primary" disabled={add.status === 'saving'}>
           Add game
@@ -199,16 +292,26 @@ function ImportPanel() {
   const id = useId();
   const [text, setText] = useState('week,opponent,location,date\n');
   const [preview, setPreview] = useState<ScheduleImport | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const previewAction = useAction(async () => {
     if (!ws.team || !ws.season) throw new Error('Pick a team and season first.');
     const result = await api.seasons.previewImport(ws.team.id, ws.season.id, { name: 'pasted.csv', text });
     setPreview(result);
+    setWarnings([]);
+    return result;
+  });
+  const fileAction = useAction(async (file: File) => {
+    if (!ws.team || !ws.season) throw new Error('Pick a team and season first.');
+    const result = await scheduleFileApi.preview(ws.team.id, ws.season.id, file);
+    setPreview(result.import);
+    setWarnings(result.warnings);
     return result;
   });
   const applyAction = useAction(async () => {
     if (!preview) return [];
     const created = await api.seasons.applyImport(preview.id);
     setPreview(null);
+    setWarnings([]);
     ws.reload();
     return created;
   });
@@ -216,12 +319,27 @@ function ImportPanel() {
   return (
     <details className="card tight import-panel">
       <summary>
-        <h2>Import a schedule (preview first)</h2>
+        <h2>Import a schedule from Excel, PDF or CSV (preview first)</h2>
       </summary>
       <p className="small muted">
-        Paste CSV with the columns <code>week, opponent, location, date</code>. Nothing is saved until you apply the preview. Rows with problems are listed and block the apply.
+        Upload an Excel (.xlsx), PDF or CSV file, or paste CSV below. A spreadsheet needs a header row with at least an Opponent column (Week, Date, Time and Location are used when present). PDF files are read on a
+        best-effort basis, so check every row. Nothing is saved until you apply the preview. Rows with problems are listed and block the apply.
       </p>
-      <label htmlFor={`${id}-csv`}>CSV rows</label>
+      <label htmlFor={`${id}-file`}>Schedule file (.xlsx, .pdf or .csv, up to {SCHEDULE_FILE_MAX_MB} MB)</label>
+      <input
+        id={`${id}-file`}
+        type="file"
+        accept=".xlsx,.pdf,.csv,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        disabled={fileAction.status === 'saving'}
+        onChange={(e) => {
+          const input = e.currentTarget;
+          const file = input.files?.[0];
+          if (file) void fileAction.run(file);
+          input.value = ''; // so the same file can be chosen again after a fix
+        }}
+      />
+      <SaveStatus status={fileAction.status} error={fileAction.error} savedText="Preview ready" />
+      <label htmlFor={`${id}-csv`}>Or paste CSV rows</label>
       <textarea id={`${id}-csv`} value={text} onChange={(e) => setText(e.target.value)} rows={5} spellCheck={false} />
       <div className="btn-row">
         <button type="button" onClick={() => void previewAction.run()} disabled={previewAction.status === 'saving'}>
@@ -235,6 +353,16 @@ function ImportPanel() {
             <strong>{preview.rowCount}</strong> row{preview.rowCount === 1 ? '' : 's'} read from <code>{preview.filename}</code>; <strong>{preview.errors.length}</strong> problem
             {preview.errors.length === 1 ? '' : 's'}.
           </p>
+          {warnings.length ? (
+            <div className="callout warn" role="status">
+              <strong>How the file was read</strong>
+              <ul className="small">
+                {warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {preview.errors.length ? (
             <ul className="small field-error-list" role="alert">
               {preview.errors.map((e) => (
@@ -244,7 +372,7 @@ function ImportPanel() {
               ))}
             </ul>
           ) : null}
-          <div className="table-scroll">
+          <TableScroll label="Schedule import preview">
             <table>
               <thead>
                 <tr>
@@ -265,12 +393,18 @@ function ImportPanel() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
           <div className="btn-row">
             <button type="button" className="primary" disabled={preview.errors.length > 0 || applyAction.status === 'saving'} onClick={() => void applyAction.run()}>
               Apply {preview.rowCount} game{preview.rowCount === 1 ? '' : 's'}
             </button>
-            <button type="button" onClick={() => setPreview(null)}>
+            <button
+              type="button"
+              onClick={() => {
+                setPreview(null);
+                setWarnings([]);
+              }}
+            >
               Discard preview
             </button>
             <SaveStatus status={applyAction.status} error={applyAction.error} savedText="Schedule imported" />
@@ -297,10 +431,11 @@ export function SchedulePage() {
           </>
         }
       />
+      <SetupPanel />
       {games.length === 0 ? (
         <EmptyState title="No games on this season yet." />
       ) : (
-        <div className="table-scroll">
+        <TableScroll label="Schedule">
           <table className="schedule-table">
             <thead>
               <tr>
@@ -362,7 +497,7 @@ export function SchedulePage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       <div className="two-up">
         <AddGameForm />

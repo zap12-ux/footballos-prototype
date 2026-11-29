@@ -5,6 +5,7 @@ import { RequireAuth } from './RequireAuth';
 import { NotFound } from './NotFound';
 import { LandingPage } from '../pages/LandingPage';
 import { SignInPage } from '../pages/SignInPage';
+import { EnrollMfaPage } from '../pages/EnrollMfaPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { SchedulePage } from '../pages/SchedulePage';
 import { FilmPage } from '../pages/FilmPage';
@@ -14,6 +15,7 @@ import { PlansPage } from '../pages/PlansPage';
 import { PlaybookPage } from '../pages/PlaybookPage';
 import { PersonnelPage } from '../pages/PersonnelPage';
 import { StaffPage } from '../pages/StaffPage';
+import { SharedPlanPage } from '../pages/SharedPlanPage';
 import { SettingsPage } from '../pages/SettingsPage';
 
 /**
@@ -27,6 +29,8 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <LandingPage /> },
       { path: '/sign-in', element: <SignInPage /> },
+      { path: '/enroll-mfa', element: <EnrollMfaPage /> },
+      { path: '/shared/:token', element: <SharedPlanPage /> },
     ],
   },
   {

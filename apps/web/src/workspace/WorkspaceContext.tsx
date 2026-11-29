@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { useApi, useResource } from '../api/hooks';
 import type { Opponent, ScheduledGame, Season, Team, Unit } from '../api/contracts';
@@ -37,6 +37,8 @@ export interface WorkspaceValue {
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
 const CONTEXT_KEYS = new Set(['team', 'season', 'game', 'unit']);
+/** How long a just-made selection may take to reach the URL before the context mirrors the URL again. */
+const PENDING_CHOICE_MS = 2000;
 
 /** The next game that is not final, measured against `nowIso`. */
 export function pickCurrentGame(games: ScheduledGame[], nowIso: string): ScheduledGame | null {
@@ -53,6 +55,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [params, setParams] = useSearchParams();
   const stored = useWorkspaceSelection();
 
+  const pendingChoice = useRef<{ query: string; at: number } | null>(null);
   const teamParam = params.get('team') ?? stored.team;
   const seasonParam = params.get('season') ?? stored.season;
 
@@ -84,6 +87,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // Back never steps through the normalisation).
   useEffect(() => {
     if (!resolved) return;
+    // A choice the coach just made is still travelling through the router. Until the URL shows it, this effect would
+    // read the old URL and write the old selection back over the choice, so wait for it to land (or expire).
+    const pending = pendingChoice.current;
+    if (pending) {
+      const landed = [...new URLSearchParams(pending.query)].every(([key, value]) => params.get(key) === value);
+      if (landed || Date.now() - pending.at > PENDING_CHOICE_MS) pendingChoice.current = null;
+      else return;
+    }
     const selection: WorkspaceSelection = {
       team: resolved.team?.id ?? null,
       season: resolved.season?.id ?? null,
@@ -108,6 +119,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
       if (patch.season !== undefined && patch.season !== workspaceStore.get().season) next.game = null;
       workspaceStore.set(next);
+      pendingChoice.current = { query: selectionQuery(next), at: Date.now() };
       setParams(new URLSearchParams(selectionQuery(next)));
     },
     [setParams],

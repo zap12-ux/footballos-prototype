@@ -6,6 +6,8 @@ import { useMe } from '../auth/AuthContext';
 import { DataState, EmptyState, PageHeader, SaveStatus, StatusBadge, formatDateTime } from '../components/shell/ui';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 import { draftKeys, draftStore, useDraft, useDrafts, type PlanCommentDraft } from '../workspace/drafts';
+import { uuid } from '../workspace/uuid';
+import { SharePanel } from '../components/plans/SharePanel';
 
 /**
  * One section of a plan version. The Add field's text is a draft (HC-01, OC-10): it stays
@@ -18,9 +20,9 @@ function SectionEditor({ section, editable, draftKey, onChange }: { section: Pla
   const id = useId();
   return (
     <section className="plan-section" aria-labelledby={`${id}-h`}>
-      <h3 id={`${id}-h`}>
+      <h2 id={`${id}-h`}>
         {section.title} <span className="small muted">({section.items.length})</span>
-      </h3>
+      </h2>
       {section.items.length === 0 ? <p className="small muted">Nothing in this section yet.</p> : null}
       <ol className="plan-items">
         {section.items.map((item) => (
@@ -43,7 +45,7 @@ function SectionEditor({ section, editable, draftKey, onChange }: { section: Pla
             if (!text.trim()) return;
             onChange({
               ...section,
-              items: [...section.items, { id: `${section.key}-${Date.now().toString(36)}`, text: text.trim(), sourceRecommendationId: null, conceptIds: [], packageIds: [], order: section.items.length + 1 }],
+              items: [...section.items, { id: uuid(), text: text.trim(), sourceRecommendationId: null, conceptIds: [], packageIds: [], order: section.items.length + 1 }],
             });
             clearDraft();
           }}
@@ -66,6 +68,7 @@ function SectionEditor({ section, editable, draftKey, onChange }: { section: Pla
 
 /** The comment form keeps its text and target section as a draft until posted or discarded (PC-05). */
 function CommentsPanel({ teamId, version, comments, authorName, onPosted }: { teamId: string; version: GamePlanVersion; comments: PlanComment[]; authorName: (id: string) => string; onPosted: () => void }) {
+  const tz = useWorkspace().team?.timezone;
   const api = useApi();
   const id = useId();
   const [draft, setDraft, clearDraft] = useDraft<PlanCommentDraft>(draftKeys.planComment(teamId, version.id));
@@ -94,7 +97,7 @@ function CommentsPanel({ teamId, version, comments, authorName, onPosted }: { te
         {[...open, ...resolved].map((c) => (
           <li key={c.id} className={c.resolvedAt ? 'resolved' : undefined}>
             <p className="small">
-              <strong>{authorName(c.authorUserId)}</strong> · {formatDateTime(c.createdAt)}
+              <strong>{authorName(c.authorUserId)}</strong> · {formatDateTime(c.createdAt, tz)}
               {c.sectionKey ? ` · ${version.sections.find((s) => s.key === c.sectionKey)?.title ?? c.sectionKey}` : ''}
               {c.resolvedAt ? ' · resolved' : ''}
             </p>
@@ -145,15 +148,16 @@ function CommentsPanel({ teamId, version, comments, authorName, onPosted }: { te
  * and superseded versions alike, since the history is never cleared (HC-03, D-014).
  */
 function ApprovalHistory({ version, versions, authorName }: { version: GamePlanVersion; versions: GamePlanVersion[]; authorName: (id: string) => string }) {
+  const tz = useWorkspace().team?.timezone;
   if (version.status !== 'approved' && version.status !== 'superseded') return null;
   const by = version.supersededByVersionId ? versions.find((v) => v.id === version.supersededByVersionId) : undefined;
   return (
     <p className="small approval-history" data-testid="approval-history">
-      Approved {formatDateTime(version.approvedAt)} by {version.approvedBy ? authorName(version.approvedBy) : 'unknown'}
+      Approved {formatDateTime(version.approvedAt, tz)} by {version.approvedBy ? authorName(version.approvedBy) : 'unknown'}
       {version.override ? <> · head-coach override{version.overrideReason ? <>: “{version.overrideReason}”</> : ' (no reason recorded)'}</> : ''}
       {version.status === 'superseded' ? (
         <>
-          {' '}· Superseded {formatDateTime(version.supersededAt)}
+          {' '}· Superseded {formatDateTime(version.supersededAt, tz)}
           {by ? <> by v{by.number} (approved by {by.approvedBy ? authorName(by.approvedBy) : 'unknown'}{by.override ? ', head-coach override' : ''})</> : ''}
         </>
       ) : null}
@@ -170,6 +174,7 @@ function PlanBody({
   onView,
   reload,
   authorName,
+  nameOf,
 }: {
   data: GamePlanBundle;
   teamId: string;
@@ -179,8 +184,10 @@ function PlanBody({
   onView: (versionId: string) => void;
   reload: () => void;
   authorName: (id: string) => string;
+  nameOf: (id: string) => string | null;
 }) {
   const api = useApi();
+  const tz = useWorkspace().team?.timezone;
   const version = data.versions.find((v) => v.id === viewing) ?? data.versions.find((v) => v.id === data.plan.currentVersionId) ?? data.versions[data.versions.length - 1];
   const canEdit = !!membership && (membership.role === 'head_coach' || ((membership.role === 'coordinator' || membership.role === 'position_coach') && membership.units.includes(unit)));
   const canApprove = !!membership && (membership.role === 'head_coach' || (membership.role === 'coordinator' && membership.units.includes(unit)));
@@ -271,6 +278,7 @@ function PlanBody({
           {version.basedOn ? <span className="small muted">Based on v{data.versions.find((v) => v.id === version.basedOn)?.number ?? '?'}</span> : null}
         </div>
         <ApprovalHistory version={version} versions={data.versions} authorName={authorName} />
+        {canApprove && version.status === 'approved' ? <SharePanel key={version.id} version={version} timeZone={tz} nameOf={nameOf} /> : null}
         {routed ? (
           <p className="callout small" role="status" data-testid="draft-routed">
             {routed}
@@ -388,6 +396,7 @@ export function PlansPage() {
 
   const staff = useResource(async () => (ws.team ? api.teams.staff(ws.team.id) : null), [api, ws.team?.id]);
   const authorName = (userId: string) => staff.data?.members.find((m) => m.userId === userId)?.user.displayName ?? 'Staff member';
+  const nameOf = (userId: string) => staff.data?.members.find((m) => m.userId === userId)?.user.displayName ?? null;
   const membership = me.memberships.find((m) => m.teamId === ws.team?.id);
 
   return (
@@ -404,7 +413,7 @@ export function PlansPage() {
       <DataState state={bundle} label="the game plan">
         {(data) => {
           if (!data || !ws.team) return <EmptyState title="No game selected." />;
-          return <PlanBody data={data} teamId={ws.team.id} unit={ws.unit} membership={membership} viewing={viewing} onView={setViewing} reload={bundle.reload} authorName={authorName} />;
+          return <PlanBody data={data} teamId={ws.team.id} unit={ws.unit} membership={membership} viewing={viewing} onView={setViewing} reload={bundle.reload} authorName={authorName} nameOf={nameOf} />;
         }}
       </DataState>
     </>

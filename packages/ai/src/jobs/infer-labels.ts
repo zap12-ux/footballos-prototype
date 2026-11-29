@@ -102,7 +102,7 @@ export type InferLabelsHandler = (job: InferLabelsJob, ctx: InferLabelsContext) 
  * Provider reasons that mean *no* segment of this job can succeed. They fail the job
  * (thrown, `retryable` preserved) instead of being recorded per segment.
  */
-const JOB_WIDE_REASONS: ReadonlySet<ProviderUnavailableReason> = new Set(["unreachable", "model_missing", "model_not_vision"]);
+const JOB_WIDE_REASONS: ReadonlySet<ProviderUnavailableReason> = new Set(["unreachable", "model_missing", "model_not_vision", "model_reasoning_only"]);
 
 function round6(n: number): number {
   return Math.round(n * 1e6) / 1e6;

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useApi, useResource } from '../api/hooks';
 import type { MediaAsset, Unit, UploadContext } from '../api/contracts';
 import { useMe } from '../auth/AuthContext';
@@ -206,12 +206,22 @@ export function FilmPage() {
   const api = useApi();
   const ws = useWorkspace();
   const me = useMe();
+  const location = useLocation();
+  const deletedNotice = (location.state as { notice?: string } | null)?.notice ?? null;
   const game = ws.game;
   const team = ws.team;
   const canUpload = me.memberships.some((m) => m.teamId === team?.id && m.role !== 'viewer');
   const client = useMemo(() => createUploadClient(api), [api]);
 
   const assets = useResource(async () => (game ? api.media.assets(game.id) : ([] as MediaAsset[])), [api, game?.id]);
+  // After a film is deleted the asset page is gone; once the list has loaded, land on this page's heading.
+  const listReady = assets.status === 'ready';
+  useEffect(() => {
+    if (!deletedNotice || !listReady) return;
+    const h1 = document.querySelector('h1');
+    h1?.setAttribute('tabindex', '-1');
+    h1?.focus();
+  }, [deletedNotice, listReady]);
   const jobs = useJobPolling(api, team?.id ?? null, null);
   const wasActive = useRef(false);
   useEffect(() => {
@@ -228,6 +238,11 @@ export function FilmPage() {
 
   return (
     <>
+      {deletedNotice ? (
+        <p className="small save-status saved" role="status" data-testid="delete-notice">
+          {deletedNotice}
+        </p>
+      ) : null}
       <PageHeader title="Our Team Film" lede={game ? <>Film attached to {ws.gameLabel(game)}. Opponent film for the same week lives here too and feeds scouting.</> : 'Pick a game in the context bar.'} />
       {game && canUpload ? (
         <>

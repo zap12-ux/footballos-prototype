@@ -67,7 +67,7 @@ class FakePageLabeler implements PageLabeler {
       provenance: {
         id: "11111111-1111-4111-8111-111111111111",
         provider: "ollama",
-        model: "qwen3-vl:4b",
+        model: "qwen3-vl:4b-instruct",
         modelRevision: null,
         promptId: "playbook-page.v1",
         promptHash: "a".repeat(64),
@@ -236,7 +236,7 @@ describe("proposeFromPages — image pages and the model path", () => {
     const labeler = new FakePageLabeler(() => {
       n++;
       if (n === 1) return new ProviderUnavailableError({ provider: "ollama", reason: "invalid_model_output", retryable: true, message: "bad json" });
-      if (n === 2) return new ProviderUnavailableError({ provider: "ollama", reason: "model_missing", retryable: false, message: "model qwen3-vl:4b is not installed" });
+      if (n === 2) return new ProviderUnavailableError({ provider: "ollama", reason: "model_missing", retryable: false, message: "model qwen3-vl:4b-instruct is not installed" });
       return { abstained: false, rationale: "x", concepts: [{ name: "Never", kind: "other", description: "", confidence: "high" }], terms: [] };
     });
     const pages: ProposalPage[] = [2, 3, 4].map((p) => ({ pageNumber: p, text: null, textSource: "none" }));
@@ -286,7 +286,7 @@ describe("OllamaPageLabeler with a fake Ollama server", () => {
 
     expect(out.abstained).toBe(false);
     expect(out.concepts).toEqual([{ name: "Counter Trey", kind: "run", description: "", confidence: "high" }]);
-    expect(out.provenance).toMatchObject({ provider: "ollama", model: "qwen3-vl:4b", promptId: "playbook-page.v1", promptHash: loadPrompt("playbook-page", 1).hash, inputTokens: 1500, outputTokens: 120, costUsd: 0, latencyMs: 400 });
+    expect(out.provenance).toMatchObject({ provider: "ollama", model: "qwen3-vl:4b-instruct", promptId: "playbook-page.v1", promptHash: loadPrompt("playbook-page", 1).hash, inputTokens: 1500, outputTokens: 120, costUsd: 0, latencyMs: 400 });
     expect(out.provenance.preprocessing).toEqual({ samplingFps: null, frameCount: 1, clipSec: null, resolution: "1224x1584" });
     expect(ModelProvenanceSchema.safeParse(out.provenance).success).toBe(true);
   });
@@ -295,6 +295,8 @@ describe("OllamaPageLabeler with a fake Ollama server", () => {
     await expect(new OllamaPageLabeler({ fetchImpl: refusedFetch() }).labelPage(input)).rejects.toMatchObject({ code: "provider_unavailable", reason: "unreachable", retryable: false });
     await expect(new OllamaPageLabeler({ fetchImpl: fakeOllama({ chat: () => chatResponse("{", { done_reason: "length" }) }).fetch }).labelPage(input)).rejects.toMatchObject({ reason: "truncated_output" });
     await expect(new OllamaPageLabeler({ fetchImpl: fakeOllama({ chat: () => chatResponse("not json") }).fetch }).labelPage(input)).rejects.toMatchObject({ reason: "invalid_model_output" });
+    const reasoning = { message: { role: "assistant", content: "", thinking: "<think>hmm" }, done_reason: "length" };
+    await expect(new OllamaPageLabeler({ fetchImpl: fakeOllama({ chat: () => chatResponse("", reasoning) }).fetch }).labelPage(input)).rejects.toMatchObject({ reason: "model_reasoning_only", retryable: false });
   });
 
   it("rejects an empty or oversized page image before any request", async () => {

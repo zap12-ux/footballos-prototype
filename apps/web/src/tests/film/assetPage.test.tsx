@@ -150,6 +150,7 @@ describe('asset view: timeline, split/merge, labels, provenance, inference', () 
     expect(await screen.findByText(/Inference queued/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('job-polling')).toHaveTextContent(/Refreshing every 3 seconds/));
     const state = await screen.findByTestId('provider-state', {}, { timeout: 10_000 });
+    expect(state).toHaveTextContent(/The AI model did not return labels\./);
     expect(state).toHaveTextContent(/No model provider is configured/);
     expect(state).toHaveTextContent(/No label was invented/);
     await waitFor(() => expect(screen.getByTestId('job-polling')).toHaveTextContent(/not polling/), { timeout: 10_000 });

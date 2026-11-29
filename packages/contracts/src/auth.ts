@@ -90,6 +90,7 @@ export const AuditActionSchema = z.enum([
   // Milestone C (v0.4, §15)
   'playbook.document_deleted',
   'playbook.extraction_decided',
+  'playbook.extraction_rerun',
   'playbook.version_created',
   'roster_import.applied',
   'player.deleted',

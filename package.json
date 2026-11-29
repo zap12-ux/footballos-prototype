@@ -18,6 +18,7 @@
     "build": "npm run build --workspaces --if-present",
     "console": "npm run build -w tools/agent-console-ui && npm run build -w tools/agent-console && npm run start -w tools/agent-console",
     "licenses": "node scripts/license-inventory.mjs",
-    "console:dev": "npm run dev -w tools/agent-console"
+    "console:dev": "npm run dev -w tools/agent-console",
+    "e2e:ui": "node tests/e2e/ui-viewport-sweep.mjs"
   }
 }

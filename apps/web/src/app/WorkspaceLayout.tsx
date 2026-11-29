@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth, useMe } from '../auth/AuthContext';
 import { DataState, EnvironmentLabel } from '../components/shell/ui';
@@ -99,6 +99,19 @@ function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const navId = useId();
 
+  // Escape closes the open collapsed menu and returns focus to its toggle.
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      toggleRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   // Close the collapsed menu whenever the route changes.
   useEffect(() => {
     setMenuOpen(false);
@@ -144,7 +157,7 @@ function Shell() {
       <header className="ws-header">
         <div className="ws-header-row">
           {narrow ? (
-            <button type="button" className="menu-toggle" aria-expanded={menuOpen} aria-controls={navId} onClick={() => setMenuOpen((o) => !o)}>
+            <button type="button" className="menu-toggle" ref={toggleRef} aria-expanded={menuOpen} aria-controls={navId} onClick={() => setMenuOpen((o) => !o)}>
               {menuOpen ? 'Close menu' : 'Menu'}
             </button>
           ) : null}

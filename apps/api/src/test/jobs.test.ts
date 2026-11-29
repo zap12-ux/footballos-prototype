@@ -8,7 +8,7 @@ import { mediaAssets, modelProvenance, processingJobs } from '../db/schema.js';
 import { runMaintenance } from '../jobs/worker.js';
 
 /** Nothing listens on port 1; connection refused is immediate. */
-const UNREACHABLE_OLLAMA = 'http://127.0.0.1:1';
+const UNREACHABLE_OLLAMA = 'http://127.0.0.1:59999';
 let t: TestApp;
 let alpha: Awaited<ReturnType<typeof seedTeamWithStaff>>;
 let beta: Awaited<ReturnType<typeof seedTeamWithStaff>>;
@@ -244,12 +244,12 @@ describe('§14.10 (QA D-4) the Ollama preflight runs before any frame is extract
   }
 
   it('a bare host:port in OLLAMA_HOST is accepted, and an unreachable server fails the job with the fix in the message, no provenance written', async () => {
-    const app = makeTestApp({ OLLAMA_HOST: '127.0.0.1:1' });
+    const app = makeTestApp({ OLLAMA_HOST: '127.0.0.1:59999' });
     try {
-      expect(app.ctx.config.ai.ollamaHost).toBe('http://127.0.0.1:1');
+      expect(app.ctx.config.ai.ollamaHost).toBe('http://127.0.0.1:59999');
       const j = await failedInfer(app);
       expect(j.error?.code).toBe('provider_unavailable');
-      expect(j.error?.message).toContain('unreachable: Ollama is not reachable at http://127.0.0.1:1 (OLLAMA_HOST)');
+      expect(j.error?.message).toContain('unreachable: Ollama is not reachable at http://127.0.0.1:59999 (OLLAMA_HOST)');
       expect(j.error?.message).toContain('ollama serve');
       expect(j.error?.message).toContain('manual labeling remains available');
     } finally {

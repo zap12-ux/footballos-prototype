@@ -80,7 +80,7 @@ code { font-family: var(--font-mono); font-size: 0.92em; background: var(--surfa
 .field-grid input, .field-grid select { width: 100%; }
 .field-grid .span-2 { grid-column: span 2; }
 .field-grid fieldset { margin: 0; }
-input[type='email'], input[type='password'], input[type='datetime-local'], input[type='file'] {
+input[type='email'], input[type='password'], input[type='date'], input[type='datetime-local'], input[type='file'] {
   font: inherit; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius);
   background: var(--surface-0); color: var(--ink); max-width: 100%; min-height: 38px; width: 100%;
 }
@@ -92,7 +92,7 @@ input[type='email'], input[type='password'], input[type='datetime-local'], input
 .unit-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
 .selector-row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
 .selector-row label { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-sm); color: var(--ink-soft); margin: 0; }
-.two-up { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 18px; align-items: start; }
+.two-up { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; margin-top: 18px; align-items: start; }
 
 /* ---------- public shell ---------- */
 
@@ -218,7 +218,7 @@ input[type='email'], input[type='password'], input[type='datetime-local'], input
 .override-form input[type='text'] { width: 100%; }
 .plan-sections { display: grid; gap: 12px; }
 .plan-section { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
-.plan-section h3 { color: var(--ink-strong); }
+.plan-section h2 { font-size: 15px; color: var(--ink-strong); }
 .plan-items { margin: 0 0 8px; padding-left: 20px; }
 .plan-items li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
 .plan-items li > span:first-child { flex: 1 1 240px; }
@@ -240,10 +240,16 @@ input[type='email'], input[type='password'], input[type='datetime-local'], input
 .concept h3 { font-size: var(--text-base); color: var(--ink-strong); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .group-head { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--ink-faint); font-family: var(--font-mono); margin: 10px 0 8px; }
 .version-list button.current { color: var(--gold-text); font-weight: 600; }
+.doc-list li.doc-item { display: grid; gap: 6px; justify-content: stretch; align-items: start; min-width: 0; }
+.doc-item p { margin: 0; overflow-wrap: anywhere; }
+.doc-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; min-width: 0; }
+.doc-head strong { overflow-wrap: anywhere; min-width: 0; }
+.doc-warnings { margin: 0; padding-left: 18px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.doc-item .callout { margin: 0; }
 
 /* ---------- personnel / staff ---------- */
 
-.personnel-layout, .staff-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.personnel-layout, .staff-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; }
 .personnel-layout .roster { grid-column: 1 / -1; }
 .package-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .package-list li { padding: 10px 12px; background: var(--surface-0); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -280,7 +286,7 @@ input[type='email'], input[type='password'], input[type='datetime-local'], input
 .quality-notes { margin: 4px 0 6px 18px; padding: 0; }
 .quality p { margin-bottom: 4px; }
 
-.asset-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 18px; align-items: start; margin-top: 16px; }
+.asset-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(min(320px, 100%), 1fr); gap: 18px; align-items: start; margin-top: 16px; }
 .asset-main { min-width: 0; }
 .asset-side { min-width: 0; display: grid; gap: 10px; }
 .player { margin: 0; }
@@ -359,3 +365,11 @@ input[type='email'], input[type='password'], input[type='datetime-local'], input
   .play-row { grid-template-columns: 40px 1fr auto; }
   .play-row > :nth-child(3), .play-row > :nth-child(4) { display: none; }
 }
+
+/* Narrow screens: nothing in the page grid may force the page wider than the viewport. */
+.timeline, .asset-layout > *, .plan-layout > *, .playbook-layout > * { min-width: 0; max-width: 100%; }
+.table-scroll { position: relative; max-width: 100%; overflow-x: auto; }
+.staff-layout > *, .personnel-layout > *, .two-up > *, .dash-grid > *, .finding-grid > *, .ws-main .card { min-width: 0; max-width: 100%; }
+
+/* A button that stays focusable while it is busy (aria-disabled) looks the same as a disabled one. */
+button[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }

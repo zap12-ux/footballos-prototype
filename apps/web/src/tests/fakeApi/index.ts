@@ -54,6 +54,8 @@ export interface FakeApiOptions {
   latencyMs?: number;
   /** Start signed in as this fictional user. */
   signedInAs?: string;
+  /** Make the assistant fail the way the API does when the local model server is down. */
+  assistantUnavailable?: boolean;
 }
 
 interface FakeSession {
@@ -216,7 +218,7 @@ export function createFakeApi(options: FakeApiOptions = {}): Api {
   function liveSegments(assetId: string): PlaySegment[] {
     const live = db.segments.filter((s) => s.assetId === assetId && s.supersededBy.length === 0).sort((a, b) => a.startSec - b.startSec);
     live.forEach((s, i) => {
-      s.index = i + 1;
+      s.index = i;
     });
     return live;
   }
@@ -866,6 +868,22 @@ export function createFakeApi(options: FakeApiOptions = {}): Api {
         const comment: PlanComment = { id: newId('pc'), versionId, sectionKey: input.sectionKey as PlanSectionKey | null, itemId: input.itemId, authorUserId: session!.userId, body: input.body.trim(), createdAt: nowIso(), resolvedAt: null };
         db.planComments.push(comment);
         return delay(comment);
+      },
+    },
+    assistant: {
+      async ask(teamId, input) {
+        requireTeam(teamId);
+        if (options.assistantUnavailable) fail('provider_unavailable', 'unreachable: Ollama is not reachable at http://127.0.0.1:11434 (OLLAMA_HOST). Start it with `ollama serve` and try again', 503, { retryable: false });
+        const question = input.messages[input.messages.length - 1]!.content;
+        const sections = ['team', 'schedule', `film: ${db.assets.length} assets`, 'plans'];
+        return delay({
+          reply: `Fake assistant: you asked “${question}”. The context covered ${sections.length} sections.`,
+          model: 'qwen3-vl:4b',
+          inputTokens: 1200 + question.length,
+          outputTokens: 40,
+          latencyMs: 1500,
+          contextSections: sections,
+        });
       },
     },
     playbook: {

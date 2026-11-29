@@ -4,8 +4,34 @@ Statuses: Ready · In progress · Ready for review · Integrated · Verified · 
 "Integrated" = merged to `integration` with the full suite green. "Verified" = exercised on
 the integrated branch by the lead or QA, evidence linked. Updated by the lead only.
 
-Last updated: 2026-10-25 (session 1). Execution mode: lead + parallel subagents in worktrees
-(see DECISIONS.md D-001).
+Last updated: 2026-11-29 (MFA QR code, schedule file import). The rows below are the October build history and were not
+edited after 2026-10-25; read them together with "Current state" here and with DECISIONS.md D-014 to D-018.
+Execution mode of the October build: lead + parallel subagents in worktrees (see DECISIONS.md D-001).
+
+## Current state (2026-11-28)
+
+- **Milestones K, A, B, C** are integrated as the rows below record. Row text that names an Anthropic or OpenAI
+  adapter (A4, C3) describes the original plan: those adapters were removed on 2026-11-27 (D-015).
+- **Iteration 1** (merged 2026-11-21, round-two staff reviews merged 2026-11-22): unsaved-work guard, evidence
+  links, approval history (D-014), mock persistence. The in-browser mock API was retired by D-015 and survives only
+  as a test fixture.
+- **ProdV1.0** (2026-11-27): demo modes removed; the app runs against `apps/api` with Ollama as the only model
+  provider (D-015).
+- **Module 13, scope A** (sign-in, film upload, coach label review, game plan approval, playbook page): defect,
+  accessibility, test and docs fixes are being prepared as patches for the owner to apply on `integration`.
+  They are not merged yet.
+- **MFA enrollment QR code** (2026-11-29, D-017): the `/enroll-mfa` page can show a QR code for the authenticator
+  key, drawn in the browser by `apps/web/src/components/qr/`; the typed key, Copy key and link remain. Unit tests
+  and a one-off independent decode are done, and the owner scanned it with Google Authenticator and confirmed
+  enrollment on the running app (owner-reported). Other authenticator apps and a recorded walk are not done.
+- **Schedule file import** (2026-11-29, D-018): the Schedule page's import card accepts an Excel (.xlsx), PDF or
+  CSV file and shows the usual preview with notes on how it was read; no new dependency, no schema change. Tests
+  with generated files are done; real schedule files, a scanned-PDF check and a browser walk are not.
+- **First live AI run** (2026-11-29, D-019): label inference ran live on one fixture clip with `qwen3-vl:8b-instruct`
+  and produced 12 unreviewed proposals in 23 s. Accuracy, the playbook model step and further clips are not done.
+- **Not done yet:** accuracy measurement, the playbook model step live, the fixture anonymization check, the
+  recorded walkthrough. Nothing in this repo claims them.
+
 
 ## Milestone K — Agent Build Console (required before substantial parallel product work)
 

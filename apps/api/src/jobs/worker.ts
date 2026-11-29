@@ -11,7 +11,7 @@ import type { AppContext } from '../context.js';
 import type { Db } from '../db/db.js';
 import { labels, mediaAssets, modelProvenance } from '../db/schema.js';
 import { applyRetention, gcExpiredUploads, CHAIN_KINDS, DOCUMENT_EXTRACT_KIND, type AssetRow, type DocumentJobInput } from '../services/media.js';
-import { markExtractionFailed, persistExtraction, type ExtractionJobResult } from '../services/playbook.js';
+import { markExtractionCanceled, markExtractionFailed, persistExtraction, type ExtractionJobResult } from '../services/playbook.js';
 import { checkOllama, createDocumentHandlers, createPageLabeler, createVisionLabeler, proposeFromPages, type OllamaStatus, type ProposalPage } from '../libs/index.js';
 import { keyFor, tightenPermissions } from '../services/storage.js';
 import { storeProposedSegments } from '../services/segments.js';
@@ -110,6 +110,7 @@ export function registerJobHandlers(ctx: AppContext): void {
 
   ctx.jobStore.hooks = {
     onSucceeded: (job, result, tx) => persistResult(ctx, tx, job, result),
+    onCanceled: (job, tx) => { if (job.kind === DOCUMENT_EXTRACT_KIND) markExtractionCanceled(ctx, tx, job); },
     onFailed: (job, error, tx) => {
       if (job.kind === DOCUMENT_EXTRACT_KIND) { markExtractionFailed(ctx, tx, job, `${error.code}: ${error.message}`); return; }
       if (!(CHAIN_KINDS as readonly string[]).includes(job.kind) || !job.assetId) return;

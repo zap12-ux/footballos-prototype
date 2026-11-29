@@ -1,7 +1,14 @@
 import { useApi, useResource } from '../api/hooks';
-import { UNIT_LABELS, type Player, type Unit } from '../api/contracts';
-import { DataState, EmptyState, PageHeader, StatusBadge } from '../components/shell/ui';
+import { UNIT_LABELS, type DepthChart, type Player, type Unit } from '../api/contracts';
+import { DataState, EmptyState, PageHeader, StatusBadge, TableScroll } from '../components/shell/ui';
 import { useWorkspace } from '../workspace/WorkspaceContext';
+
+// The API answers `{ depthChart: DepthChart | null }`; the typed client is meant to hand back the chart itself.
+// Unwrap here so the page survives either shape (the proper fix is in api/http.ts, which has local edits).
+function unwrapDepthChart(r: unknown): DepthChart | null {
+  if (r && typeof r === 'object' && 'depthChart' in r) return (r as { depthChart: DepthChart | null }).depthChart;
+  return (r as DepthChart | null) ?? null;
+}
 
 export function PersonnelPage() {
   const api = useApi();
@@ -14,7 +21,7 @@ export function PersonnelPage() {
     if (!teamId || !seasonId) return null;
     const [players, depthChart, packages] = await Promise.all([
       api.personnel.players(teamId, seasonId),
-      api.personnel.depthChart(teamId, seasonId, ws.unit),
+      api.personnel.depthChart(teamId, seasonId, ws.unit).then(unwrapDepthChart),
       api.personnel.packages(teamId, seasonId, ws.unit),
     ]);
     return { players, depthChart, packages };
@@ -48,7 +55,7 @@ export function PersonnelPage() {
                 {!d.depthChart ? (
                   <EmptyState title="No depth chart for this unit yet." />
                 ) : (
-                  <div className="table-scroll">
+                  <TableScroll label="Depth chart">
                     <table className="depth-table">
                       <thead>
                         <tr>
@@ -80,7 +87,7 @@ export function PersonnelPage() {
                         })}
                       </tbody>
                     </table>
-                  </div>
+                  </TableScroll>
                 )}
                 {unavailable.length ? (
                   <p className="small">
@@ -116,7 +123,7 @@ export function PersonnelPage() {
 
               <section className="card roster" aria-labelledby="roster-heading">
                 <h2 id="roster-heading">Roster ({d.players.length})</h2>
-                <div className="table-scroll">
+                <TableScroll label="Roster">
                   <table>
                     <thead>
                       <tr>
@@ -147,7 +154,7 @@ export function PersonnelPage() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableScroll>
                 <p className="small muted">Roster import (CSV) and inline editing follow the same preview-then-apply pattern as the schedule; wired in the next milestone.</p>
               </section>
             </div>

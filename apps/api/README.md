@@ -248,7 +248,9 @@ npm run bootstrap -w apps/api
 
 Prompts for team name, short name, level, environment kind, IANA time zone, head coach e-mail,
 display name and password (not echoed, never accepted as an argument). The head coach then
-signs in, enrolls MFA (required for `head_coach` and `coordinator`) and invites the staff.
+signs in, enrolls MFA (required for `head_coach` and `coordinator`) and invites the staff. Enrollment in the web
+app offers the typed key or a QR code; the API returns the same `{ secret, otpauthUrl }` for both and the web app
+draws the QR code from `otpauthUrl` itself (decision D-017).
 
 ## Test
 
@@ -274,7 +276,7 @@ audit rows for invites, staff changes, MFA enrollment, recovery and imports.
 | --- | --- |
 | auth | `POST /auth/sign-in`, `POST /auth/sign-out`, `GET /auth/me`, `POST /auth/mfa/setup`, `POST /auth/mfa/verify`, `POST /auth/invites/:token/accept`, `POST /auth/recovery/request`, `POST /auth/recovery/complete` |
 | team | `GET /teams`, `GET /teams/:teamId`, `GET /teams/:teamId/staff`, `PATCH /teams/:teamId/staff/:membershipId`, `GET/POST /teams/:teamId/invites`, `DELETE /teams/:teamId/invites/:inviteId`, `GET /teams/:teamId/audit` |
-| schedule | `GET/POST /teams/:teamId/seasons`, `GET/POST /teams/:teamId/opponents`, `GET/POST /teams/:teamId/seasons/:seasonId/games` (list carries `record`), `GET/PATCH /games/:gameId`, `POST /teams/:teamId/schedule-imports` (CSV preview), `GET /schedule-imports/:id`, `POST /schedule-imports/:id/apply`, `POST /schedule-imports/:id/discard` |
+| schedule | `GET/POST /teams/:teamId/seasons`, `GET/POST /teams/:teamId/opponents`, `GET/POST /teams/:teamId/seasons/:seasonId/games` (list carries `record`), `GET/PATCH /games/:gameId`, `POST /teams/:teamId/schedule-imports` (CSV text preview), `POST /teams/:teamId/schedule-imports/file?seasonId=&filename=` (raw `.xlsx`/`.pdf`/`.csv` body, max 5 MB; returns `{ import, source, warnings }`), `GET /schedule-imports/:id`, `POST /schedule-imports/:id/apply`, `POST /schedule-imports/:id/discard` |
 | ops | `GET /healthz` (public), `GET /teams/:teamId/usage` (month-to-date `model_provenance` tokens and cost (0 with local Ollama), job counts, `monthlyCostCapUsd: null`) |
 | media (§14.1) | `POST /games/:gameId/uploads`, `PUT /uploads/:uploadId` (`Content-Range`, contiguous or `409 receivedBytes`), `GET /uploads/:uploadId`, `POST /uploads/:uploadId/complete` (sha256 verify `400`, duplicate `409 existingAssetId`, enqueues the chain), `GET /games/:gameId/assets`, `GET /assets/:assetId`, `DELETE /assets/:assetId` (head coach, audit) |
 | delivery (§14.3) | `GET /assets/:assetId/grant` → HMAC grant (`MEDIA_GRANT_TTL_MIN`); `GET /media/:assetId/stream?token=` (proxy else original, HTTP `Range`, `416` on bad ranges), `GET /media/:assetId/thumb/:n?token=` (tile `n` via `thumbTileJpeg`); expired/foreign token `401` |
@@ -293,8 +295,8 @@ Authorization on the new routes follows §3: any active member reads; `head_coac
 snapshots (`policy.canUploadOrCorrect`); only the head coach deletes film and changes settings.
 Every record-keyed route resolves the record's team first and answers `404` for other teams.
 
-Authentication: `fos_session` cookie (httpOnly, SameSite=Lax, `Secure` when
-`COOKIE_SECURE=true`), HMAC-signed session id, idle timeout `SESSION_TTL_HOURS` (12),
+Authentication: `fos_session` cookie (httpOnly, SameSite=Lax, `Secure` by default in
+production and not in development; `COOKIE_SECURE=true|false` overrides), HMAC-signed session id, idle timeout `SESSION_TTL_HOURS` (12),
 absolute `SESSION_ABSOLUTE_DAYS` (30). Passwords: scrypt from `node:crypto`
 (N=2^17, r=8, p=1; `PASSWORD_SCRYPT_LOG2N` lowers the cost for tests). MFA: TOTP via `otplib`
 plus 10 hashed single-use recovery codes. A session that still owes TOTP, or a head coach /
@@ -377,7 +379,7 @@ src/config.ts            env schema and AppConfig
 src/db/schema.ts         Drizzle tables; drizzle/ holds generated SQL
 src/auth/                scrypt, tokens, TOTP, sessions, rate limiter
 src/http/                zod validator wrapper, auth guards and §3 policy
-src/services/            audit, users, teams/invites, schedule, CSV import
+src/services/            audit, users, teams/invites, schedule, CSV import, schedule-file (xlsx/pdf to CSV), xlsx reader
 src/routes/              auth, teams, schedule, ops
 src/scripts/             migrate, bootstrap
 src/jobs/                SqliteJobStore, enqueue helper, worker (handler registration, result persistence, maintenance)

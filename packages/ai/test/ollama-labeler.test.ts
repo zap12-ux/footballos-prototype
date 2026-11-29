@@ -52,7 +52,7 @@ describe("OllamaVisionLabeler with a fake Ollama server", () => {
     ]);
     expect(out.provenance).toMatchObject({
       provider: "ollama",
-      model: "qwen3-vl:4b",
+      model: "qwen3-vl:4b-instruct",
       promptId: "label-segment.v1",
       promptHash: loadPrompt("label-segment", 1).hash,
       inputTokens: 9000,
@@ -77,7 +77,7 @@ describe("OllamaVisionLabeler with a fake Ollama server", () => {
   });
 
   it("turns hidden reasoning off for thinking-capable models (think: false), once per labeler, and caps num_ctx", async () => {
-    const server = fakeOllama({ models: { "qwen3-vl:4b": ["completion", "vision", "tools", "thinking"] }, chat: () => chatResponse(goodResponse([10, 11, 12, 13, 14, 15, 16])) });
+    const server = fakeOllama({ models: { "qwen3-vl:4b-instruct": ["completion", "vision", "tools", "thinking"] }, chat: () => chatResponse(goodResponse([10, 11, 12, 13, 14, 15, 16])) });
     const labeler = new OllamaVisionLabeler({ fetchImpl: server.fetch, config: { maxNumCtx: 8192 } });
     await labeler.labelSegment(makeInput());
     await labeler.labelSegment(makeInput());
@@ -90,6 +90,23 @@ describe("OllamaVisionLabeler with a fake Ollama server", () => {
   it("maps done_reason=length to truncated_output (not retryable)", async () => {
     const server = fakeOllama({ chat: () => chatResponse('{"labels":[', { done_reason: "length" }) });
     await expect(new OllamaVisionLabeler({ fetchImpl: server.fetch }).labelSegment(makeInput())).rejects.toMatchObject({ code: "provider_unavailable", reason: "truncated_output", retryable: false });
+  });
+
+  it("a reasoning model that ignores think:false (thinking text, empty answer) is not retried and points to the instruct variant", async () => {
+    const reasoning = { message: { role: "assistant", content: "", thinking: "<think>Let me look at the frames" }, done_reason: "length" };
+    const server = fakeOllama({ chat: () => chatResponse("", reasoning) });
+    const err = await new OllamaVisionLabeler({ fetchImpl: server.fetch }).labelSegment(makeInput()).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ProviderUnavailableError);
+    expect(err).toMatchObject({ code: "provider_unavailable", reason: "model_reasoning_only", retryable: false });
+    expect((err as Error).message).toMatch(/reasoning text and no answer.*instruct variant/);
+  });
+
+  it("an empty reply with no reasoning text is reported as empty, not as invalid JSON, and may be retried", async () => {
+    const server = fakeOllama({ chat: () => chatResponse("") });
+    const err = await new OllamaVisionLabeler({ fetchImpl: server.fetch }).labelSegment(makeInput()).catch((e: unknown) => e);
+    expect(err).toMatchObject({ reason: "invalid_model_output", retryable: true });
+    expect((err as Error).message).toMatch(/returned an empty reply/);
+    expect((err as Error).message).not.toMatch(/valid JSON/);
   });
 
   it("maps non-JSON content to invalid_model_output (retryable) and schema violations through the validator", async () => {
@@ -126,7 +143,7 @@ describe("OllamaVisionLabeler with a fake Ollama server", () => {
     const missing = fakeOllama({ models: {} });
     const err = await new OllamaVisionLabeler({ fetchImpl: missing.fetch }).labelSegment(makeInput()).catch((e: unknown) => e);
     expect(err).toMatchObject({ reason: "model_missing", retryable: false, status: 404 });
-    expect((err as Error).message).toContain("ollama pull qwen3-vl:4b");
+    expect((err as Error).message).toContain("ollama pull qwen3-vl:4b-instruct");
     const broken = fakeOllama({ chat: () => new Response("boom", { status: 500 }) });
     await expect(new OllamaVisionLabeler({ fetchImpl: broken.fetch }).labelSegment(makeInput())).rejects.toMatchObject({ reason: "server_error", retryable: true, status: 500 });
   });
@@ -141,24 +158,24 @@ describe("OllamaVisionLabeler with a fake Ollama server", () => {
 });
 
 describe("checkOllama", () => {
-  const config = { ollamaHost: HOST, model: "qwen3-vl:4b", requestTimeoutMs: 1000 };
+  const config = { ollamaHost: HOST, model: "qwen3-vl:4b-instruct", requestTimeoutMs: 1000 };
 
   it("reports ok with the server version when the model is pulled and sees", async () => {
     const server = fakeOllama({ version: "0.40.16" });
-    expect(await checkOllama(config, server.fetch)).toEqual({ ok: true, host: HOST, version: "0.40.16", model: "qwen3-vl:4b" });
+    expect(await checkOllama(config, server.fetch)).toEqual({ ok: true, host: HOST, version: "0.40.16", model: "qwen3-vl:4b-instruct" });
     expect(server.requests.map((r) => r.path)).toEqual(["/api/version", "/api/show"]);
-    expect(server.requests[1]!.body).toEqual({ model: "qwen3-vl:4b" });
+    expect(server.requests[1]!.body).toEqual({ model: "qwen3-vl:4b-instruct" });
   });
 
   it("reports unreachable, model_missing and model_not_vision truthfully", async () => {
     expect(await checkOllama(config, refusedFetch())).toMatchObject({ ok: false, reason: "unreachable", message: expect.stringContaining("ollama serve") });
-    expect(await checkOllama(config, fakeOllama({ models: {} }).fetch)).toMatchObject({ ok: false, reason: "model_missing", message: expect.stringContaining("ollama pull qwen3-vl:4b") });
+    expect(await checkOllama(config, fakeOllama({ models: {} }).fetch)).toMatchObject({ ok: false, reason: "model_missing", message: expect.stringContaining("ollama pull qwen3-vl:4b-instruct") });
     const textOnly = await checkOllama({ ...config, model: "llama3:latest" }, fakeOllama({ models: { "llama3:latest": ["completion"] } }).fetch);
     expect(textOnly).toMatchObject({ ok: false, reason: "model_not_vision", message: expect.stringContaining("llama3:latest") });
   });
 
   it("passes a model whose capabilities are not reported (older Ollama builds)", async () => {
-    expect((await checkOllama(config, fakeOllama({ models: { "qwen3-vl:4b": null } }).fetch)).ok).toBe(true);
+    expect((await checkOllama(config, fakeOllama({ models: { "qwen3-vl:4b-instruct": null } }).fetch)).ok).toBe(true);
   });
 });
 

@@ -192,11 +192,22 @@ describe("createInferLabelsHandler", () => {
 
   it("fails the job on a job-wide non-retryable reason (model_missing) with retryable false", async () => {
     const labeler = new FakeLabeler(() => {
-      throw new ProviderUnavailableError({ provider: "ollama", reason: "model_missing", retryable: false, message: "model qwen3-vl:4b is not installed", status: 404 });
+      throw new ProviderUnavailableError({ provider: "ollama", reason: "model_missing", retryable: false, message: "model qwen3-vl:4b-instruct is not installed", status: 404 });
     });
     const handler = createInferLabelsHandler({ labeler, extractFrames: fakeExtractor() });
     const err = await handler(job(2), ctx()).catch((e: unknown) => e);
     expect((err as ProviderUnavailableError).reason).toBe("model_missing");
+    expect((err as ProviderUnavailableError).retryable).toBe(false);
+    expect(labeler.calls).toHaveLength(1);
+  });
+
+  it("a reasoning-only model fails the whole job on the first segment instead of skipping every segment", async () => {
+    const labeler = new FakeLabeler(() => {
+      throw new ProviderUnavailableError({ provider: "ollama", reason: "model_reasoning_only", retryable: false, message: "model m returned reasoning text and no answer; use an instruct variant" });
+    });
+    const handler = createInferLabelsHandler({ labeler, extractFrames: fakeExtractor() });
+    const err = await handler(job(3), ctx()).catch((e: unknown) => e);
+    expect((err as ProviderUnavailableError).reason).toBe("model_reasoning_only");
     expect((err as ProviderUnavailableError).retryable).toBe(false);
     expect(labeler.calls).toHaveLength(1);
   });

@@ -129,3 +129,30 @@ describe("tendencyBySituation", () => {
     expect(all.map((f) => f.kind)).toEqual(["formation_frequency", "play_type_by_formation", "play_type_by_formation", "tendency_by_situation", "tendency_by_situation"]);
   });
 });
+
+describe("reviewedCount", () => {
+  it("reviewed_only: every counted snap is coach-reviewed (accepted or corrected)", () => {
+    const all = computeFindings(segments, labels, { ...base, reviewBasis: "reviewed_only" });
+    expect(all.length).toBeGreaterThan(0);
+    for (const f of all) expect(f.reviewedCount).toBe(f.denominator);
+  });
+  it("mixed: includes_inferred formation counts only accepted/corrected labels as reviewed", () => {
+    const f = formationFrequency(segments, labels, { ...base, reviewBasis: "includes_inferred" });
+    // s1, s2 (corrected), s5 reviewed; s3, s7 are model proposals
+    expect(f.map((x) => [x.denominator, x.reviewedCount])).toEqual([[5, 3], [5, 3]]);
+  });
+  it("needs every key reviewed: play type by formation and situation tendencies", () => {
+    const ptf = playTypeByFormation(segments, labels, { ...base, reviewBasis: "includes_inferred" });
+    // doubles: s3 only (inferred) -> 0 of 1; trips: s1, s2 reviewed -> 2 of 2
+    expect(ptf.map((x) => [x.denominator, x.reviewedCount])).toEqual([[1, 0], [2, 2], [2, 2]]);
+    const tend = tendencyBySituation(segments, labels, { ...base, reviewBasis: "includes_inferred" });
+    expect(tend.map((x) => [x.denominator, x.reviewedCount])).toEqual([[2, 2], [2, 2], [1, 0]]);
+  });
+  it("none reviewed: only inferred labels gives 0", () => {
+    const segs = [seg("a"), seg("b")];
+    const ls = [label("a", "formation_family", { inferred: "trips", status: "inferred" }), label("b", "formation_family", { inferred: "trips", status: "inferred" })];
+    const f = formationFrequency(segs, ls, { ...base, reviewBasis: "includes_inferred" });
+    expect(f).toHaveLength(1);
+    expect([f[0]!.denominator, f[0]!.reviewedCount]).toEqual([2, 0]);
+  });
+});

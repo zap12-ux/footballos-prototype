@@ -23,7 +23,8 @@ const EnvSchema = z.object({
   SESSION_SECRET: z.string().optional(),
   SESSION_TTL_HOURS: z.coerce.number().positive().default(12),
   SESSION_ABSOLUTE_DAYS: z.coerce.number().positive().default(30),
-  COOKIE_SECURE: boolString.default(false),
+  /** Unset means: Secure in production, not Secure in development (browsers such as Safari refuse Secure cookies over plain http). An explicit value always wins. */
+  COOKIE_SECURE: boolString.optional(),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(21474836480),
   UPLOAD_CHUNK_BYTES: z.coerce.number().int().positive().default(16777216),
   ALLOWED_VIDEO_CONTAINERS: z.string().default('mp4,mov,mkv'),
@@ -133,7 +134,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     sessionSecret,
     sessionIdleHours: e.SESSION_TTL_HOURS,
     sessionAbsoluteDays: e.SESSION_ABSOLUTE_DAYS,
-    cookieSecure: e.COOKIE_SECURE,
+    cookieSecure: e.COOKIE_SECURE ?? productionLike,
     ai: loadAiConfig(env),
     limits: {
       maxUploadBytes: e.MAX_UPLOAD_BYTES,

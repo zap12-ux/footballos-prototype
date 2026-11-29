@@ -34,12 +34,22 @@ export const ScoutingFindingSchema = z
     excludedSegmentIds: z.array(IdSchema),
     excludedReason: z.record(z.string(), z.string()),
     reviewBasis: ReviewBasisSchema,
+    /**
+     * How many of the `denominator` counted snaps have a coach-reviewed (accepted or corrected)
+     * label for every key the finding depends on; the rest are model proposals. Always
+     * <= denominator. Optional so snapshots stored before this field existed still parse.
+     */
+    reviewedCount: z.number().int().nonnegative().optional(),
     supportingEvidence: z.array(EvidenceRefSchema),
     contraryEvidence: z.array(EvidenceRefSchema),
     computedAt: TimestampSchema,
     computeVersion: z.string().min(1),
   })
   .refine((f) => f.numerator <= f.denominator, { message: 'numerator cannot exceed denominator', path: ['numerator'] })
+  .refine((f) => f.reviewedCount === undefined || f.reviewedCount <= f.denominator, {
+    message: 'reviewedCount cannot exceed denominator',
+    path: ['reviewedCount'],
+  })
   .refine((f) => (f.denominator === 0 ? f.percent === null : true), {
     message: 'percent must be null when the denominator is 0',
     path: ['percent'],

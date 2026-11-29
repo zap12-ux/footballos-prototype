@@ -265,15 +265,17 @@ export async function completeUpload(ctx: AppContext, userId: string, upload: Up
 }
 
 /** §15.1: one `extract_document` job per document, idempotent per sha256 + config version. */
-export async function enqueueDocumentExtraction(ctx: AppContext, asset: AssetRow, requestedBy: string): Promise<Job> {
+export async function enqueueDocumentExtraction(ctx: AppContext, asset: AssetRow, requestedBy: string, opts: { rerun?: boolean } = {}): Promise<Job> {
   const doc = ctx.db.select().from(playbookDocuments).where(eq(playbookDocuments.assetId, asset.id)).get();
   if (!doc) throw errors.notFound('Playbook document');
   const outDir = absolutePath(ctx.config, assetDirKey(asset.teamId, asset.id));
   const input: DocumentJobInput = { assetId: asset.id, teamId: asset.teamId, documentId: doc.id, sourcePath: absolutePath(ctx.config, asset.storageKey), outDir };
   const { job } = await enqueueJob(ctx, {
-    teamId: asset.teamId, assetId: asset.id, kind: DOCUMENT_EXTRACT_KIND, input, requestedBy, keyInputs: { assetId: asset.id, sha256: asset.sha256 }, configVersion: documentConfigVersion(ctx),
+    teamId: asset.teamId, assetId: asset.id, kind: DOCUMENT_EXTRACT_KIND, input, requestedBy, keyInputs: { assetId: asset.id, sha256: asset.sha256, ...(opts.rerun ? { rerunNonce: crypto.randomUUID() } : {}) }, configVersion: documentConfigVersion(ctx),
   });
-  ctx.db.update(playbookDocuments).set({ status: 'extracting', updatedAt: ctx.now().toISOString() }).where(and(eq(playbookDocuments.id, doc.id), eq(playbookDocuments.status, 'uploaded'))).run();
+  // A re-run also leaves 'review', 'extracted' and 'failed'; the finished job sets the document's status again.
+  const from = opts.rerun ? (['uploaded', 'review', 'extracted', 'failed'] as const) : (['uploaded'] as const);
+  ctx.db.update(playbookDocuments).set({ status: 'extracting', updatedAt: ctx.now().toISOString() }).where(and(eq(playbookDocuments.id, doc.id), inArray(playbookDocuments.status, [...from]))).run();
   return job;
 }
 

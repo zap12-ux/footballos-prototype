@@ -23,22 +23,22 @@ describe('mechanism 1 · unsaved-work guard', () => {
   it('HC-01: a third objective added before Save draft is still there after switching units and back', async () => {
     const user = userEvent.setup();
     renderApp(PLANS, { signedInAs: HEAD });
-    await screen.findByRole('heading', { level: 3, name: /^Objectives \(2\)/ });
+    await screen.findByRole('heading', { level: 2, name: /^Objectives \(2\)/ });
 
     // Add the Sunday protection objective: Objectives goes from two to three.
     await user.type(within(section(/^Objectives/)).getByLabelText(/Add to Objectives/), 'Sunday protection check against the fifth rusher.');
     await user.click(within(section(/^Objectives/)).getByRole('button', { name: /^Add$/ }));
-    expect(screen.getByRole('heading', { level: 3, name: /^Objectives \(3\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /^Objectives \(3\)/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Save draft$/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Submit for review/ })).toBeDisabled();
 
     // Switch units without saving, then come back.
     await user.click(screen.getByRole('tab', { name: /^Special teams$/ }));
-    await screen.findByRole('heading', { level: 3, name: /^Kickoff and kickoff return/ });
+    await screen.findByRole('heading', { level: 2, name: /^Kickoff and kickoff return/ });
     await user.click(screen.getByRole('tab', { name: /^Offense$/ }));
 
     // The pending objective is back, and the page does not claim the draft is saved.
-    expect(await screen.findByRole('heading', { level: 3, name: /^Objectives \(3\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: /^Objectives \(3\)/ })).toBeInTheDocument();
     expect(within(section(/^Objectives/)).getByText(/Sunday protection check/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Save draft$/ })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /^Draft saved$/ })).not.toBeInTheDocument();
@@ -48,18 +48,18 @@ describe('mechanism 1 · unsaved-work guard', () => {
     await user.click(screen.getByRole('button', { name: /^Save draft$/ }));
     await waitFor(() => expect(screen.getByRole('button', { name: /^Draft saved$/ })).toBeInTheDocument());
     expect(screen.queryByTestId('unsaved-indicator')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: /^Objectives \(3\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /^Objectives \(3\)/ })).toBeInTheDocument();
   });
 
   it('OC-10: an item added to Protections and another still typed in the Add field both survive a trip to scouting', async () => {
     const user = userEvent.setup();
     renderApp(PLANS, { signedInAs: OC });
-    await screen.findByRole('heading', { level: 3, name: /^Protections \(1\)/ });
+    await screen.findByRole('heading', { level: 2, name: /^Protections \(1\)/ });
 
     const add = () => within(section(/^Protections/)).getByLabelText(/Add to Protections/);
     await user.type(add(), 'Blue');
     await user.click(within(section(/^Protections/)).getByRole('button', { name: /^Add$/ }));
-    expect(screen.getByRole('heading', { level: 3, name: /^Protections \(2\)/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /^Protections \(2\)/ })).toBeInTheDocument();
     await user.type(add(), 'Gold');
     expect(add()).toHaveValue('Gold');
 
@@ -70,7 +70,7 @@ describe('mechanism 1 · unsaved-work guard', () => {
     await screen.findByRole('heading', { level: 1, name: /^Weekly Game Plans$/ });
 
     // Both entries are back: Blue on the list, Gold still in the field.
-    expect(await screen.findByRole('heading', { level: 3, name: /^Protections \(2\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: /^Protections \(2\)/ })).toBeInTheDocument();
     expect(within(section(/^Protections/)).getByText('Blue')).toBeInTheDocument();
     expect(add()).toHaveValue('Gold');
     expect(screen.getByTestId('unsaved-indicator')).toHaveTextContent(/Unsaved changes · 1 Add field not added/);

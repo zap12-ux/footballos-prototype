@@ -13,11 +13,12 @@ import { API_PREFIX } from '../http/prefix.js';
 import { assert, policy, requireAuth, requireMembership, type AppEnv } from '../http/guards.js';
 import { teamIdsOf } from './media.js';
 import { createUpload, getAsset, serializeAsset, serializeUpload } from '../services/media.js';
+import { serializeJob } from '../services/jobs.js';
 import { signGrant, verifyGrant } from '../services/grants.js';
 import { absolutePath } from '../services/storage.js';
 import {
   approveVersion, createConcept, createTerm, createVersion, deleteDocument, getConcept, getDocument, getPage, getTerm, listConcepts, listDocuments, listPages, listTerms, listVersions,
-  patchConcept, patchTerm, requireDocument, requireVersion, serializeConcept, serializeDocument, serializePage, serializeTerm, serializeVersion,
+  patchConcept, patchTerm, requireDocument, rerunExtraction, requireVersion, serializeConcept, serializeDocument, serializePage, serializeTerm, serializeVersion,
 } from '../services/playbook.js';
 
 const teamParam = z.object({ teamId: IdSchema });
@@ -61,6 +62,13 @@ export function playbookRoutes(ctx: AppContext) {
       assert(policy.canManageTeam(m), 'Only the head coach deletes playbook documents');
       deleteDocument(ctx, c.var.auth.user.id, d);
       return c.body(null, 204);
+    })
+    .post('/playbook/documents/:id/re-extract', zv('param', idParam), async (c) => {
+      const d = requireDocument(ctx, c.req.valid('param').id, teamIdsOf(c.var.auth));
+      const m = requireMembership(c.var.auth, d.teamId);
+      assert(policy.canApproveExtraction(m, d.unit as Unit), 'Only the head coach or the unit coordinator re-runs an extraction');
+      const job = await rerunExtraction(ctx, c.var.auth.user.id, d);
+      return c.json({ job: serializeJob(job) }, 202);
     })
     // Versions ---------------------------------------------------------------------------------
     .get('/teams/:teamId/playbook/versions', zv('param', teamParam), zv('query', PlaybookVersionsQuerySchema), (c) => {

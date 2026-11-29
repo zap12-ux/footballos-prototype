@@ -1,10 +1,10 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Api } from '../api/api';
 import { ApiError } from '../api/api';
 import { describeError, useAction, useResource } from '../api/hooks';
 import { LABEL_KEYS, LABEL_KEY_LABELS, EVIDENCE_ONLY_KEYS, type AcceptedStatus, type Label, type MediaAsset, type ModelProvenance, type PlaySegment } from '../api/contracts';
-import { EmptyState, SaveStatus, StatusBadge, formatDateTime, formatSeconds, humanize } from '../components/shell/ui';
-import { DEFAULT_LABEL_FILTER, applyLabelFilter, planBulkAccept, uncertaintyWord, type LabelFilter } from './review';
+import { EmptyState, SaveStatus, StatusBadge, formatDateTime, formatSeconds, humanize, TableScroll } from '../components/shell/ui';
+import { DEFAULT_LABEL_FILTER, applyLabelFilter, planBulkAccept, playNumber, uncertaintyWord, type LabelFilter } from './review';
 import { draftKeys, useDraft, useDrafts, type LabelCorrectionDraft } from '../workspace/drafts';
 import type { SeekPlan } from './review';
 
@@ -147,7 +147,7 @@ export function LabelReview({ api, asset, segments, labels, provenance, queue, a
       {ordered.length === 0 ? (
         <EmptyState title="No labels match these filters." />
       ) : (
-        <div className="table-scroll review-scroll">
+        <TableScroll label="Labels" className="review-scroll">
           <table className="review-table">
             <thead>
               <tr>
@@ -165,7 +165,7 @@ export function LabelReview({ api, asset, segments, labels, provenance, queue, a
                 <tr key={s.id} className={s.id === activeSegmentId ? 'active' : undefined}>
                   <th scope="row">
                     <button type="button" className="link" onClick={() => onSeek(s.startSec)} title="Play this cut">
-                      #{s.index} <span className="mono small">{formatSeconds(s.startSec)}</span>
+                      #{playNumber(s)} <span className="mono small">{formatSeconds(s.startSec)}</span>
                     </button>
                   </th>
                   {keys.map((k) => {
@@ -180,7 +180,7 @@ export function LabelReview({ api, asset, segments, labels, provenance, queue, a
                           className={`cell-btn${selectedLabelId === label.id ? ' selected' : ''}`}
                           aria-pressed={selectedLabelId === label.id}
                           onClick={() => setSelectedLabelId(label.id)}
-                          aria-label={`${LABEL_KEY_LABELS[k]} for play ${s.index}: ${cellText(label)}, ${humanize(label.accepted.status)}, ${uncertaintyWord(label)}${pending ? ', unsaved correction' : ''}`}
+                          aria-label={`${LABEL_KEY_LABELS[k]} for play ${playNumber(s)}: ${cellText(label)}, ${humanize(label.accepted.status)}, ${uncertaintyWord(label)}${pending ? ', unsaved correction' : ''}`}
                         >
                           <span className="glyph" aria-hidden="true">
                             {STATUS_GLYPH[label.accepted.status]}
@@ -196,7 +196,7 @@ export function LabelReview({ api, asset, segments, labels, provenance, queue, a
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
 
       {selected ? (
@@ -259,7 +259,15 @@ function LabelPanel({ api, assetId, label, segment, provenance, canEdit, userNam
   };
   const setStatus = (s: LabelCorrectionDraft['status']) => update({ status: s });
   const setValue = (v: string) => update({ value: v });
-  const setReason = (r: string) => update({ reason: r });
+  // Entering a value where there was none needs no explanation; changing or rejecting what is already there does.
+  const overrides = Boolean(label.accepted.value ?? label.inferred?.value);
+  const reasonRequired = status !== 'accepted' && overrides;
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const reasonInput = useRef<HTMLInputElement>(null);
+  const setReason = (r: string) => {
+    setReasonMissing(false);
+    update({ reason: r });
+  };
   const [historyOpen, setHistoryOpen] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [seekNote, setSeekNote] = useState<SeekPlan | null>(null);
@@ -268,6 +276,11 @@ function LabelPanel({ api, assetId, label, segment, provenance, canEdit, userNam
   useEffect(() => setConflict(false), [label.version]);
 
   const save = useAction(async () => {
+    if (reasonRequired && reason.trim() === '') {
+      setReasonMissing(true);
+      reasonInput.current?.focus();
+      throw new Error('Add a short reason, for example what you saw on the film.');
+    }
     try {
       const next = await api.labels.correct(label.id, { accepted: { value: status === 'corrected' ? value.trim() : null, status }, reason: reason.trim() || undefined, expectedVersion: label.version });
       clearPending();
@@ -284,11 +297,27 @@ function LabelPanel({ api, assetId, label, segment, provenance, canEdit, userNam
     void save.run();
   }
 
+  // The Save button is disabled while saving, which drops keyboard focus to the page body. Put it back
+  // when the save settles, unless the coach has already moved focus somewhere else.
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const wasSaving = useRef(false);
+  useEffect(() => {
+    if (save.status === 'saving') {
+      wasSaving.current = true;
+      return;
+    }
+    if (wasSaving.current) {
+      wasSaving.current = false;
+      const active = document.activeElement;
+      if (!active || active === document.body) saveButton.current?.focus();
+    }
+  }, [save.status]);
+
   return (
     <aside className="label-panel card" aria-labelledby={`${id}-h`}>
       <div className="asset-head">
         <h3 id={`${id}-h`}>
-          {LABEL_KEY_LABELS[label.key]} · play {segment?.index ?? '?'}
+          {LABEL_KEY_LABELS[label.key]} · play {segment ? playNumber(segment) : '?'}
         </h3>
         <button type="button" className="link" onClick={onClose}>
           Close
@@ -359,11 +388,11 @@ function LabelPanel({ api, assetId, label, segment, provenance, canEdit, userNam
             <input id={`${id}-value`} type="text" value={value} onChange={(e) => setValue(e.target.value)} disabled={status !== 'corrected'} required={status === 'corrected'} />
           </label>
           <label htmlFor={`${id}-reason`}>
-            Reason (kept in the revision history)
-            <input id={`${id}-reason`} type="text" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What did you see?" />
+            {reasonRequired ? 'Reason (required when you change or reject a value; kept in the revision history)' : 'Reason (kept in the revision history)'}
+            <input id={`${id}-reason`} ref={reasonInput} type="text" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What did you see?" required={reasonRequired} aria-invalid={reasonMissing || undefined} />
           </label>
           <div className="btn-row">
-            <button type="submit" className="primary" disabled={save.status === 'saving'}>
+            <button type="submit" className="primary" ref={saveButton} disabled={save.status === 'saving'}>
               Save label
             </button>
             {pending ? (

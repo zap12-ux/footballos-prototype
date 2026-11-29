@@ -44,8 +44,9 @@ npm run preview -w apps/web    # serve the production build
 | --- | --- |
 | `/` | Public landing page: product explanation, hero montage (see below) and **Sign in**. |
 | `/sign-in` | Email + password, then the MFA code step, with account recovery. |
+| `/enroll-mfa` | First sign-in for head coaches and coordinators: the typed setup key with **Copy key**, a **Show QR code** toggle (drawn in the browser by `src/components/qr/`; the key never leaves the page), the `otpauth://` link, then the one-time recovery codes. |
 | `/app` | Dashboard: this week's game, open tasks, recent film, plan statuses. |
-| `/app/schedule` | Season table, record from final games only, manual add/edit, CSV import preview → apply. |
+| `/app/schedule` | Season table, record from final games only, manual add/edit, schedule import from an Excel (.xlsx), PDF or CSV file (or pasted CSV): preview with notes on how the file was read → apply. |
 | `/app/film` | Our Team Film: upload context form, processing progress, rejection reasons, proposed play list. |
 | `/app/film/:assetId` | Asset view: footage quality, jobs, proxy player with thumbnails, segment timeline, label review. |
 | `/app/scouting` | Opponent Scouting: opponent/unit selector, findings with denominators and review-basis flags, uncertain findings apart. |
