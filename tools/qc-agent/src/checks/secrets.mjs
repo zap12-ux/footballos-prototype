@@ -16,6 +16,9 @@ const PATTERNS = [
 ];
 const ASSIGN = /\b[\w-]*(?:secret|passw(?:or)?d|api[_-]?key|auth[_-]?token|access[_-]?token|private[_-]?key)[\w-]*\s*[:=]\s*(['"`])([^'"`\s]{12,})\1/i;
 const PLACEHOLDER = /example|changeme|change-me|your[-_ ]|placeholder|xxxx|<[^>]+>|\.\.\.|process\.env|import\.meta|redacted|dummy|fake|sample|test|demo|development|dev-only|not-for-production/i;
+// A real credential never contains ten consecutive alphabet or digit characters by chance; test fixtures often do.
+const SEQUENCES = ['ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz', '0123456789'];
+export const looksFake = (s) => SEQUENCES.some((q) => { for (let i = 0; i + 10 <= q.length; i++) if (s.includes(q.slice(i, i + 10))) return true; return false; });
 const NOISE_PATH = /(^|\/)(fixtures|mock|mocks)\/|package-lock\.json$|\.lock$|\.svg$/;
 
 export async function run(ctx) {
@@ -36,7 +39,7 @@ export async function run(ctx) {
     const lines = text.split('\n');
     for (const pat of PATTERNS) {
       const m = pat.re.exec(text);
-      if (!m) continue;
+      if (!m || looksFake(m[0])) continue;
       const line = lineAt(text, m.index);
       findings.push(finding({
         rule: 'secrets/credential-pattern', category: 'vulnerability', severity: isTest(p) ? 'low' : pat.severity, confidence: isTest(p) ? 'low' : 'medium',

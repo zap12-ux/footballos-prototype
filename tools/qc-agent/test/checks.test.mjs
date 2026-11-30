@@ -19,6 +19,13 @@ test('secrets: flags credential formats but never stores the value', async () =>
   assert.match(res.findings.find((x) => x.rule === 'secrets/credential-pattern').excerpt, /\[REDACTED:20\]/);
 });
 
+test('secrets: sequential-alphabet fixtures are not reported, random-looking values still are', async () => {
+  const fake = 'sk-ant-api03-' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' + '0123456789';
+  const real = 'sk-ant-' + 'q7Rm2XvB9nLc4TdW8hKj3YpZ6sFa1GeU5oIt0NbV';
+  const res = await secrets.run(makeContext(tempRepo({ 'src/a.js': `const a = '${fake}';\n`, 'src/b.js': `const b = '${real}';\n` })));
+  assert.deepEqual(res.findings.map((x) => x.path), ['src/b.js']);
+});
+
 test('secrets: ignored .env is not reported; placeholders and tests are quiet', async () => {
   const root = tempRepo({ '.gitignore': '.env\n', '.env': 'X=1\n', 'apps/api/src/c.ts': "const password = 'change-me-in-production';\n" });
   const res = await secrets.run(makeContext(root));
