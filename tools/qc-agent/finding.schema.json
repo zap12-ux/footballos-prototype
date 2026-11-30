@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FootballOS QC finding (one line of findings.jsonl)",
+  "type": "object",
+  "required": ["id", "fingerprint", "source", "rule", "category", "severity", "confidence", "title", "description", "path", "recommendation", "verify", "status", "first_seen", "last_seen"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^QC-[0-9]{4,}$", "description": "Stable; never reused." },
+    "fingerprint": { "type": "string", "description": "Hash of rule + path + key/excerpt; survives line shifts." },
+    "source": { "type": "string", "description": "scanner:<check> or agent:<name>." },
+    "rule": { "type": "string", "description": "e.g. code/eval, infra/systemd-hardening, agent/missing-authz." },
+    "category": { "enum": ["vulnerability", "deficiency", "efficiency", "improvement"], "description": "efficiency = measurable performance/cost; improvement = a better way that is not a defect (refactor, tooling, process, capability). Both require impact and effort." },
+    "severity": { "enum": ["info", "low", "medium", "high", "critical"] },
+    "confidence": { "enum": ["low", "medium", "high"], "description": "How sure the finder is the defect is real. Scanner heuristics are medium or low." },
+    "title": { "type": "string" },
+    "description": { "type": "string", "description": "What is wrong and why it matters, from evidence only." },
+    "path": { "type": "string", "description": "Repo-relative; must exist for agent findings." },
+    "line": { "type": ["integer", "null"], "minimum": 1 },
+    "excerpt": { "type": ["string", "null"], "description": "Evidence line. Secrets are replaced by [REDACTED:n]." },
+    "recommendation": { "type": "string", "description": "One concrete change." },
+    "verify": { "type": "string", "description": "A command or observation that proves the fix; the execution agent uses it as the acceptance check." },
+    "impact": { "enum": ["low", "medium", "high", null], "description": "Benefit if done. Required for efficiency and improvement." },
+    "effort": { "enum": ["low", "medium", "high", null], "description": "Cost to do. Required for efficiency and improvement. Backlog rank = impact / effort." },
+    "metric": { "type": ["string", "null"], "description": "Metric name (see qc metrics) the change should move, with the current value in the description." },
+    "status": { "enum": ["open", "fixed", "accepted", "wontfix", "false_positive"] },
+    "status_reason": { "type": ["string", "null"] },
+    "first_seen": { "type": "string", "format": "date-time" },
+    "last_seen": { "type": "string", "format": "date-time" },
+    "occurrences": { "type": "integer" },
+    "reopened": { "type": "integer" }
+  }
+}

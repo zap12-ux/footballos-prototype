@@ -19,6 +19,7 @@
     "console": "npm run build -w tools/agent-console-ui && npm run build -w tools/agent-console && npm run start -w tools/agent-console",
     "licenses": "node scripts/license-inventory.mjs",
     "console:dev": "npm run dev -w tools/agent-console",
-    "e2e:ui": "node tests/e2e/ui-viewport-sweep.mjs"
+    "e2e:ui": "node tests/e2e/ui-viewport-sweep.mjs",
+    "qc": "node tools/qc-agent/src/cli.mjs"
   }
 }

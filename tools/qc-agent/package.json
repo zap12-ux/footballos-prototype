@@ -1,0 +1,12 @@
+{
+  "name": "@footballos/qc-agent",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "FootballOS quality-control agent: scans code and infrastructure, keeps a findings ledger, gates delivery.",
+  "bin": { "qc": "./src/cli.mjs" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "scan": "node src/cli.mjs scan"
+  }
+}

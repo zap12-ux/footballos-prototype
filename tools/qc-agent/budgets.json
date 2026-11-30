@@ -1,0 +1,8 @@
+{
+  "_readme": "Absolute ceilings for measured metrics. A value over its max becomes an open finding the gate respects. Set at the first baseline plus headroom; tighten as the numbers improve, and raise only with a written reason. Timing budgets are optional: they exist only after a scan that includes the ci check.",
+  "web.bundle_js_kb_largest": { "max": 600, "why": "A single JS chunk over 600 KB slows first load on tablets and sideline Wi-Fi, the primary devices." },
+  "repo.tracked_mb": { "max": 185, "why": "Repository weight drives clone and CI checkout time. Baseline was 168 MB, 141 MB of it review-round screenshots; this is a regression guard, tighten it once those move out of git." },
+  "repo.largest_src_file_lines": { "max": 1500, "why": "Very large modules are hard to review and collide when several agents edit in parallel." },
+  "ci.total_s": { "max": 420, "optional": true, "why": "Typecheck, test and build back to back; a slower pipeline slows every delivery." },
+  "ci.test_overhead_s": { "max": 45, "optional": true, "why": "Wall time outside any test suite (pre-hook rebuilds, runner start-up) is pure waste." }
+}
