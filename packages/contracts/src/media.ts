@@ -142,6 +142,8 @@ export const ProcessingJobSchema = z.object({
   notBeforeAt: TimestampSchema.nullable().optional(),
   /** Set when a cancel was requested for a running job (store field adopted in v0.3). */
   cancelRequestedAt: TimestampSchema.nullable().optional(),
+  /** `infer_labels` jobs that succeeded: segments the model skipped, with the reason (`detail` is `<provider reason>: <message>` for model failures). */
+  skipped: z.array(z.object({ segmentId: IdSchema, reason: z.string(), detail: z.string().max(500) })).max(1000).optional(),
 });
 export type ProcessingJob = z.infer<typeof ProcessingJobSchema>;
 

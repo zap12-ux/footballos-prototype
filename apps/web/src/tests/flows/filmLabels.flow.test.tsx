@@ -20,7 +20,7 @@ describe('flow: film upload failure and label review conflicts', () => {
     const user = userEvent.setup();
     const { api } = renderApp(ASSET, { signedInAs: 'user-head' });
     await screen.findByRole('heading', { level: 3, name: /^Labels \(384\)/ });
-    await user.click(screen.getByRole('button', { name: /^Formation for play 5: i_form, Inferred, confident/ }));
+    await user.click(screen.getByRole('button', { name: /^Formation for play 5: i_form confident, Inferred/ }));
     const panel = await screen.findByRole('complementary', { name: /Formation · play 5/ });
     // Another coach reviews the same labels first.
     const labels = await api.labels.forAsset('asset-westmoor-1');

@@ -337,6 +337,7 @@ input[type='email'], input[type='password'], input[type='date'], input[type='dat
 .cell-btn:hover { border-color: var(--navy-line); background: var(--surface-2); }
 .cell-btn.selected { border-color: var(--gold); background: var(--gold-bg); }
 .cell-btn .glyph { font-family: var(--font-mono); color: var(--ink-faint); }
+.cell-btn .glyph::before { content: attr(data-glyph); }
 .status-accepted .glyph, .status-corrected .glyph { color: var(--ok); }
 .status-rejected .glyph { color: var(--crimson); }
 .status-inferred .glyph { color: var(--gold-text); }

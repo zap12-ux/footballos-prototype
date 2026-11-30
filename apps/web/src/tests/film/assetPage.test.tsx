@@ -98,7 +98,7 @@ describe('asset view: timeline, split/merge, labels, provenance, inference', () 
     expect(screen.getByTestId('label-filter-count')).toHaveTextContent(/384 labels across 48 plays/);
 
     // Open the model's formation proposal on play 5 and correct it with a reason.
-    await user.click(screen.getByRole('button', { name: /^Formation for play 5: i_form, Inferred, confident/ }));
+    await user.click(screen.getByRole('button', { name: /^Formation for play 5: i_form confident, Inferred/ }));
     const panel = await screen.findByRole('complementary', { name: /Formation · play 5/ });
     expect(within(panel).getByText(/Receiver count and backfield set/)).toBeInTheDocument();
     expect(within(panel).getByText(/not reviewed/)).toBeInTheDocument();
@@ -118,7 +118,7 @@ describe('asset view: timeline, split/merge, labels, provenance, inference', () 
     await user.click(within(panel).getByRole('button', { name: /Show revision history/ }));
     const history = await within(panel).findByTestId('revision-history');
     await waitFor(() => expect(history).toHaveTextContent(/Inferred i_form → Corrected ace · “Single back, no fullback”/));
-    expect(screen.getByRole('button', { name: /^Formation for play 5: ace, Corrected/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Formation for play 5: ace .*, Corrected/ })).toBeInTheDocument();
 
     // Filters: abstentions only.
     await user.click(screen.getByRole('checkbox', { name: /Abstained only/ }));
@@ -136,9 +136,9 @@ describe('asset view: timeline, split/merge, labels, provenance, inference', () 
     await user.click(within(dialog).getByRole('button', { name: /^Accept 7$/ }));
     expect(await screen.findByTestId('bulk-result')).toHaveTextContent(/7 accepted, 0 skipped/);
     await waitFor(() => expect(screen.getByRole('button', { name: /Accept inferred labels in view \(0\)/ })).toBeDisabled());
-    expect(screen.getByRole('button', { name: /^Play type for play 5: run, Accepted/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Play type for play 5: run .*, Accepted/ })).toBeInTheDocument();
     // The abstention is untouched: still no value.
-    expect(screen.getByRole('button', { name: /^Play type for play 7: abstained, Inferred, abstained/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Play type for play 7: abstained abstained, Inferred/ })).toBeInTheDocument();
   });
 
   it('runs inference and shows the truthful provider state; manual labeling stays available', async () => {
@@ -155,14 +155,14 @@ describe('asset view: timeline, split/merge, labels, provenance, inference', () 
     expect(state).toHaveTextContent(/No label was invented/);
     await waitFor(() => expect(screen.getByTestId('job-polling')).toHaveTextContent(/not polling/), { timeout: 10_000 });
     // Nothing was fabricated: the unlabeled plays still have no model output and can be entered by hand.
-    expect(screen.getByRole('button', { name: /^Unit for play 20: —, Unknown, no model output/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Unit for play 20: — no model output, Unknown/ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Unit for play 20/ }));
     const panel = await screen.findByRole('complementary', { name: /Unit · play 20/ });
     expect(within(panel).queryByRole('radio', { name: /Accept the model/ })).not.toBeInTheDocument();
     await user.type(within(panel).getByLabelText(/^Value$/), 'offense');
     await user.click(within(panel).getByRole('button', { name: /Save label/ }));
     expect(await within(panel).findByText(/Label saved/)).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /^Unit for play 20: offense, Corrected/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Unit for play 20: offense .*, Corrected/ })).toBeInTheDocument();
   }, 30_000);
 
   it('opens from a scouting evidence link at the evidence time, on the nearest play', async () => {

@@ -142,4 +142,11 @@ describe('request schemas', () => {
     const req = schemas.CreateUploadRequestSchema.safeParse({ filename: 'a\u0000b.mp4', byteSize: 10, mimeType: 'video/mp4', context: { analyzedTeam: 'us', analyzedUnit: 'offense', perspective: 'endzone', teamCues: null } });
     expect(req.success).toBe(false);
   });
+  it('ProcessingJob.skipped is optional and validated when present', () => {
+    const base = fixtures.ProcessingJob;
+    expect(schemas.ProcessingJobSchema.safeParse(base).success).toBe(true);
+    const item = { segmentId: base.id, reason: 'provider_unavailable', detail: 'truncated_output: cut off' };
+    expect(schemas.ProcessingJobSchema.safeParse({ ...base, skipped: [item] }).success).toBe(true);
+    expect(schemas.ProcessingJobSchema.safeParse({ ...base, skipped: [{ ...item, detail: 'x'.repeat(501) }] }).success).toBe(false);
+  });
 });

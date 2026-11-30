@@ -19,7 +19,7 @@ describe('label save: confirmation and keyboard focus', () => {
     const user = userEvent.setup();
     const { api } = renderApp(ASSET, { signedInAs: 'user-head' });
     await screen.findByTestId('segment-counts');
-    await user.click(await screen.findByRole('button', { name: /^Formation for play 5: i_form, Inferred, confident/ }));
+    await user.click(await screen.findByRole('button', { name: /^Formation for play 5: i_form confident, Inferred/ }));
     const panel = await screen.findByRole('complementary', { name: /Formation · play 5/ });
     const original = api.labels.correct.bind(api.labels);
     // A disabled focused button loses focus in real browsers; jsdom does not model that, so do it here.

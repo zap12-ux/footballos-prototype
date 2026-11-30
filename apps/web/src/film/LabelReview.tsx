@@ -180,12 +180,11 @@ export function LabelReview({ api, asset, segments, labels, provenance, queue, a
                           className={`cell-btn${selectedLabelId === label.id ? ' selected' : ''}`}
                           aria-pressed={selectedLabelId === label.id}
                           onClick={() => setSelectedLabelId(label.id)}
-                          aria-label={`${LABEL_KEY_LABELS[k]} for play ${playNumber(s)}: ${cellText(label)}, ${humanize(label.accepted.status)}, ${uncertaintyWord(label)}${pending ? ', unsaved correction' : ''}`}
+                          aria-label={`${LABEL_KEY_LABELS[k]} for play ${playNumber(s)}: ${cellText(label)} ${uncertaintyWord(label)}, ${humanize(label.accepted.status)}${pending ? ', unsaved correction' : ''}`}
                         >
-                          <span className="glyph" aria-hidden="true">
-                            {STATUS_GLYPH[label.accepted.status]}
-                          </span>{' '}
-                          {cellText(label)}
+                          {/* Drawn by CSS (data-glyph) so it is not text in the page: the name then contains all the visible text (WCAG 2.5.3). */}
+                          <span className="glyph" aria-hidden="true" data-glyph={STATUS_GLYPH[label.accepted.status]} />{' '}
+                          {cellText(label)}{' '}
                           <span className="small muted block">{uncertaintyWord(label)}</span>
                           {pending ? <span className="chip-state pending">unsaved correction</span> : null}
                         </button>

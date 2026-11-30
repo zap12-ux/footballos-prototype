@@ -12,6 +12,7 @@ import { SegmentTimeline } from '../film/SegmentTimeline';
 import { ThumbnailStrip } from '../film/ThumbnailStrip';
 import { VideoPlayer, type VideoPlayerHandle } from '../film/VideoPlayer';
 import { isJobActive, useJobPolling } from '../film/jobPolling';
+import { skipReasonText } from '../film/skipReason';
 import { nextAdjacent, planSeek, playNumber, standInToOriginal, type SeekPlan } from '../film/review';
 import { useGrant } from '../film/useGrant';
 import { useWorkspace } from '../workspace/WorkspaceContext';
@@ -267,6 +268,12 @@ export function AssetPage() {
 
   const inferJobs = jobs.jobs.filter((j) => j.kind === 'infer_labels').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const latestInfer: ProcessingJob | undefined = inferJobs[0];
+  const skippedPlays = (latestInfer?.status === 'succeeded' ? (latestInfer.skipped ?? []) : [])
+    .map((sk) => ({ sk, seg: segments.find((s) => s.id === sk.segmentId) }))
+    .filter((x): x is { sk: NonNullable<ProcessingJob['skipped']>[number]; seg: PlaySegment } => x.seg !== undefined)
+    .sort((a, b) => a.seg.index - b.seg.index);
+  // Inference runs on plays that are not rejected, so those are the plays a skip count is measured against.
+  const inferablePlays = segments.filter((s) => s.reviewStatus !== 'rejected').length;
   const busy = review.status === 'saving' || split.status === 'saving' || merge.status === 'saving';
   const actionError = [review, split, merge].find((a) => a.status === 'error')?.error;
 
@@ -404,6 +411,28 @@ export function AssetPage() {
                   <p className="callout warn" role="alert">
                     <strong>Inference failed.</strong> {latestInfer.error?.message ?? 'No detail recorded.'}
                   </p>
+                ) : null}
+                {skippedPlays.length > 0 ? (
+                  <div className="callout warn" role="status" data-testid="skipped-plays">
+                    <p>
+                      <strong>
+                        {skippedPlays.length >= inferablePlays
+                          ? `The model skipped all ${inferablePlays} ${inferablePlays === 1 ? 'play' : 'plays'}, so none got a label.`
+                          : `The model skipped ${skippedPlays.length} of ${inferablePlays} plays.`}
+                      </strong>{' '}
+                      Skipped plays have no label from the model; label them by hand or run inference again.
+                    </p>
+                    <ul>
+                      {skippedPlays.map(({ sk, seg }) => {
+                        const r = skipReasonText(sk);
+                        return (
+                          <li key={sk.segmentId}>
+                            Play {playNumber(seg)}: {r.plain} <span className="small mono">({r.code})</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 ) : null}
                 <LabelReview
                   api={api}

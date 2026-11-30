@@ -119,7 +119,7 @@ describe('mechanism 1 · unsaved-work guard', () => {
       await screen.findByRole('heading', { level: 3, name: /^Labels \(384\)/ });
 
       // Formation · play 8 proposes trips_left; the coach starts a correction.
-      await user.click(screen.getByRole('button', { name: /^Formation for play 8: trips_left, Inferred/ }));
+      await user.click(screen.getByRole('button', { name: /^Formation for play 8: trips_left .*, Inferred/ }));
       let panel = await screen.findByRole('complementary', { name: /Formation · play 8/ });
       await user.click(within(panel).getByRole('radio', { name: /Correct to/ }));
       const value = within(panel).getByLabelText(/^Value$/);
@@ -131,7 +131,7 @@ describe('mechanism 1 · unsaved-work guard', () => {
       // Check the neighbouring motion tag, then come back to the formation cell.
       await user.click(screen.getByRole('button', { name: /^Motion for play 8/ }));
       await screen.findByRole('complementary', { name: /Motion · play 8/ });
-      expect(screen.getByRole('button', { name: /^Formation for play 8: trips_left, Inferred, .*, unsaved correction$/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Formation for play 8: trips_left .*, Inferred, unsaved correction$/ })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: /^Formation for play 8/ }));
       panel = await screen.findByRole('complementary', { name: /Formation · play 8/ });
 
@@ -143,7 +143,7 @@ describe('mechanism 1 · unsaved-work guard', () => {
       // Saving commits it, clears the pending marker and writes the reason to the history.
       await user.click(within(panel).getByRole('button', { name: /Save label/ }));
       expect(await within(panel).findByText(/Label saved/)).toBeInTheDocument();
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Formation for play 8: balanced two-by-two, Corrected/ })).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Formation for play 8: balanced two-by-two .*, Corrected/ })).toBeInTheDocument());
       expect(screen.queryByTestId('pending-correction')).not.toBeInTheDocument();
     });
   });

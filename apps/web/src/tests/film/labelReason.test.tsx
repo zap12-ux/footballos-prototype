@@ -19,7 +19,7 @@ describe('label correction: the reason is required exactly when a value is overr
   async function openFormationPanel(user: ReturnType<typeof userEvent.setup>) {
     const view = renderApp(ASSET, { signedInAs: HEAD });
     await screen.findByTestId('segment-counts');
-    await user.click(await screen.findByRole('button', { name: /^Formation for play 5: i_form, Inferred, confident/ }));
+    await user.click(await screen.findByRole('button', { name: /^Formation for play 5: i_form confident, Inferred/ }));
     const panel = await screen.findByRole('complementary', { name: /Formation · play 5/ });
     return { ...view, panel };
   }

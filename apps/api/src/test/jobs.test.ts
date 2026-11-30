@@ -258,4 +258,44 @@ describe('§14.10 (QA D-4) the Ollama preflight runs before any frame is extract
   });
 });
 
+describe('ProcessingJob.skipped (infer_labels skip reasons reach the client)', () => {
+  it('returns skipped segments (detail capped) for a succeeded infer job only; none for other kinds, running jobs or an empty skip list', async () => {
+    const app = makeTestApp({ OLLAMA_HOST: UNREACHABLE_OLLAMA });
+    try {
+      const staff = await seedTeamWithStaff(app, 'Delta (demo)');
+      const g = await seedGame(app, staff.hc.cookie, staff.team.id, staff.season.id);
+      const r = await uploadFile(app, staff.hc.cookie, g.gameId, FIXTURE_CLIPS[0]!, { chunkSize: 2_000_000 });
+      const assetId = r.complete.body.asset.id;
+      app.ctx.db.update(mediaAssets).set({ status: 'validated', durationSec: 6.3, fps: 29.97 }).where(eq(mediaAssets.id, assetId)).run();
+      expect((await call(app, 'POST', `/api/v1/assets/${assetId}/segments`, { startSec: 0, endSec: 3 }, staff.hc.cookie)).status).toBe(201);
+      const infer = await call(app, 'POST', `/api/v1/assets/${assetId}/infer`, { labelKeys: ['play_type'] }, staff.hc.cookie);
+      const inferId = infer.body.jobs[0].id as string;
+      const get = async (id: string) => (await call(app, 'GET', `/api/v1/jobs/${id}`, undefined, staff.hc.cookie)).body.job;
+      const skippedResult = { perSegment: [], costUsd: 0, skipped: [{ segmentId: 'seg-1', reason: 'provider_unavailable', detail: `truncated_output: ${'x'.repeat(900)}` }] };
+
+      // queued: no skipped even if a result were present
+      app.ctx.db.update(processingJobs).set({ result: skippedResult }).where(eq(processingJobs.id, inferId)).run();
+      expect((await get(inferId)).skipped).toBeUndefined();
+
+      app.ctx.db.update(processingJobs).set({ status: 'succeeded' }).where(eq(processingJobs.id, inferId)).run();
+      const done = await get(inferId);
+      expect(done.skipped).toHaveLength(1);
+      expect(done.skipped[0].segmentId).toBe('seg-1');
+      expect(done.skipped[0].detail.length).toBe(500);
+      expect(done.skipped[0].detail.startsWith('truncated_output: ')).toBe(true);
+      const list = await call(app, 'GET', `/api/v1/teams/${staff.team.id}/jobs?assetId=${assetId}`, undefined, staff.hc.cookie);
+      expect(list.body.items.find((j: any) => j.id === inferId).skipped).toHaveLength(1);
+
+      app.ctx.db.update(processingJobs).set({ result: { perSegment: [], costUsd: 0, skipped: [] } }).where(eq(processingJobs.id, inferId)).run();
+      expect((await get(inferId)).skipped).toBeUndefined();
+
+      const otherId = r.complete.body.jobs.find((j: any) => j.kind === 'validate').id as string;
+      app.ctx.db.update(processingJobs).set({ status: 'succeeded', result: skippedResult }).where(eq(processingJobs.id, otherId)).run();
+      expect((await get(otherId)).skipped).toBeUndefined();
+    } finally {
+      app.close();
+    }
+  });
+});
+
 void CONTEXT;

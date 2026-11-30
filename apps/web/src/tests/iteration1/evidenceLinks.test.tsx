@@ -106,7 +106,7 @@ describe('mechanism 2 · evidence links land on the cited snap', () => {
       expect(screen.getByTestId('playhead')).toHaveTextContent(/Playhead at 68:23/);
 
       // Play type · play 5, Looked at 10:35–10:38 (handoff at frame 3).
-      await user.click(screen.getByRole('button', { name: /^Play type for play 5: run, Inferred/ }));
+      await user.click(screen.getByRole('button', { name: /^Play type for play 5: run .*, Inferred/ }));
       const panel = await screen.findByRole('complementary', { name: /Play type · play 5/ });
       await user.click(within(panel).getByRole('button', { name: /^10:35–10:38$/ }));
       expect(within(panel).getByTestId('evidence-seek-note')).toHaveTextContent(/Stand-in footage: 10:35 \(play 5, 10:34–10:41\)/);
