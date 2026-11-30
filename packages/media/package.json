@@ -19,7 +19,7 @@
     "footballos-media": "bin/media.mjs"
   },
   "scripts": {
-    "contracts:build": "npm run build --prefix ../../packages/contracts",
+    "contracts:build": "node ../../scripts/ensure-built.mjs packages/contracts",
     "pretypecheck": "npm run contracts:build",
     "pretest": "npm run contracts:build",
     "prebuild": "npm run contracts:build",
