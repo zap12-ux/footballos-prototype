@@ -42,6 +42,11 @@ test('cli: scan then gate on a repo with an eval; add rejects evidence that does
   const g = qc('gate', '--fail-on', 'high');
   assert.equal(g.status, 1, g.stdout);
   assert.match(g.stdout, /code\/eval|Dynamic code evaluation/);
+  const q = qc('gate', '--fail-on', 'high', '--quiet');
+  assert.equal(q.status, 1);
+  assert.match(q.stdout, /FAIL/);
+  assert.match(q.stdout, /blocking by severity/);
+  assert.doesNotMatch(q.stdout, /Dynamic code evaluation|x\.ts/, '--quiet must not print finding titles or paths');
 
   const base = { rule: 'agent/x', category: 'deficiency', severity: 'low', confidence: 'low', title: 't', description: 'd', recommendation: 'r', verify: 'v' };
   const bad = spawnSync('node', [CLI, 'add', '--json', '-', '--root', root, '--data-dir', data], { encoding: 'utf8', input: JSON.stringify({ ...base, path: 'nope.ts' }) });

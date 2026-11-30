@@ -35,7 +35,7 @@ const USAGE = `FootballOS QC agent
   qc triage <QC-0001> --status accepted|wontfix|false_positive|open|fixed [--reason "..."]
   qc add    --json <file|->        add a judgment finding (path must exist; line must be in range)
   qc report [--out <file>]         write Markdown report (default <data-dir>/REPORT.md)
-  qc gate   [--fail-on high] [--max-age-hours 24] [--require secrets,code,...] [--allow-skipped]
+  qc gate   [--fail-on high] [--max-age-hours 24] [--require secrets,code,...] [--allow-skipped] [--quiet]
                                    exit 0 pass | 1 findings | 2 unknown (a required check missing, stale or skipped)
 Options: --root <repo> (default: nearest git root), --data-dir <dir> (default <root>/.data/qc or $QC_DATA_DIR)`;
 
@@ -131,7 +131,12 @@ async function main() {
     const res = evaluateGate({ findings: ledger.load(), runs: ledger.runs(), required, failOn, maxAgeHours: Number(opt['max-age-hours'] ?? 24), allowSkipped: !!opt['allow-skipped'] });
     const label = ['PASS', 'FAIL', 'UNKNOWN'][res.code];
     console.log(`QC gate: ${label}${res.reasons.length ? '\n  - ' + res.reasons.join('\n  - ') : ''}`);
-    for (const f of res.blocking) console.log('  ' + fmt(f));
+    if (opt.quiet) {
+      // Counts only: for public CI logs, where finding titles would disclose unfixed issues.
+      const by = {};
+      for (const f of res.blocking) by[f.severity] = (by[f.severity] ?? 0) + 1;
+      if (res.blocking.length) console.log(`  blocking by severity: ${JSON.stringify(by)}`);
+    } else for (const f of res.blocking) console.log('  ' + fmt(f));
     return res.code;
   }
   console.error(`Unknown command: ${cmd}\n\n${USAGE}`);

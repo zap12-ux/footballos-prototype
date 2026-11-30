@@ -31,3 +31,22 @@ jobs:
       - run: npm run build
       - name: License inventory
         run: node scripts/license-inventory.mjs
+
+  # Advisory: runs the QC scan and gate (tools/qc-agent) but never blocks a merge. Remove `continue-on-error`
+  # to make it blocking. Output is counts only (`--quiet`): this repo is public, so CI logs must not list
+  # unfixed findings. The ledger stays on the runner and is not uploaded.
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The web bundle must exist for the bundle-size metric and budget; without it the gate reports unknown.
+      - run: npm run build -w apps/web
+      - run: npm run qc -- scan
+      - run: npm run qc -- gate --quiet
