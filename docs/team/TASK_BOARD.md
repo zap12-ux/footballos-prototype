@@ -27,7 +27,7 @@ Execution mode of the October build: lead + parallel subagents in worktrees (see
   unreviewed proposals in 23 s; D-019). The playbook model step has not been run live. Accuracy is not measured.
 - **Open backlog items:** 1, 3, 4, 5, 6, 7, 8, 10, 12, 25, 26. Also open: the fixture anonymization check, real
   schedule files, other authenticator apps for the QR code, and the recorded walkthrough.
-- **In progress today on `vk/*` branches** (agents started from a local kanban board with approvals on, D-024; each
+- **In progress today on `vk/*` branches** (agents started from a local kanban board, run without permission prompts in isolated worktrees, D-024; each
   in its own worktree cut from `integration` at d879d99; nothing merged): `vk/2bfb-task-1-privacy-s`,
   `vk/269c-task-2-evidence`, `vk/4d90-task-3-share-lin`, `vk/e5b5-task-4-re-extrac`, `vk/be32-task-5-browser-s`,
   `vk/2360-task-6-schedule`, and `vk/39f2-task-7-documenta` (this documentation refresh). When this was written

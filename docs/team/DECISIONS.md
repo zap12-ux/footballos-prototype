@@ -317,12 +317,15 @@ before the team decides whether to enforce it.
 dev-only. The upgrade clears them.
 **Consequences.** The lockfile shrank by about 1,200 lines. Local test config written for vitest 2 may need review.
 
-## D-024 · 2026-12-05 · Coding agents run from a local kanban board, with approvals on
+## D-024 · 2026-12-05 · Coding agents run from a local kanban board, without permission prompts, in isolated worktrees
 **Decision.** Backlog items can be worked in parallel by Claude Code agents launched from a local kanban board. Each
-task gets its own git worktree and a `vk/*` branch cut from `integration`. Tool approvals stay on, the owner reviews
-each branch before anything merges, and agents do not push. The existing rules still apply: Ollama only, no demo
+task gets its own isolated, temporary git worktree and a `vk/*` branch cut from `integration`. The agents started
+with approvals required, but the approval prompts expired and the first commands were denied. The owner then switched
+the board agents to run without permission prompts. The safeguards are the isolated worktrees, no push rights for the
+agents, and owner review of every branch before anything merges. The existing rules still apply: Ollama only, no demo
 modes, no real names or emails, anonymized fixtures only. This sits beside D-001 (lead plus subagents in `wt/*`
 worktrees) and does not replace it.
-**Why.** Independent items can proceed at once without sharing a working tree.
-**Consequences.** Branches may touch the same files, so the owner resolves any merge conflicts. The board is local
-and is not part of the repository. `docs/AI_USE_DISCLOSURE.md` states this use.
+**Why.** Independent items can proceed at once without sharing a working tree, and expiring prompts stalled the agents.
+**Consequences.** Nothing a board agent does is gated by a prompt, so the owner's branch review is the only check
+before merge. Branches may touch the same files, so the owner resolves any merge conflicts. The board is local and
+is not part of the repository. `docs/AI_USE_DISCLOSURE.md` states this use.

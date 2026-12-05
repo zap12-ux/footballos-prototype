@@ -73,11 +73,12 @@ is responsible for confirming it is complete.
 
 ## Parallel coding agents (December 5, 2026)
 
-On 2026-12-05 several Claude Code coding agents were started at once from a local kanban board, with tool approvals
-required. Each agent worked one backlog item in its own git worktree, on a separate `vk/*` branch cut from
-`integration`. The agents built and tested code and documents on those branches, including this update. The owner
-reviews each branch and decides what merges; the agents do not push. Agents did not independently review each
-other's work.
+On 2026-12-05 several Claude Code coding agents were started at once from a local kanban board. Tool approvals were
+required at first, but the approval prompts expired and the first commands were denied, so the owner switched the
+board agents to run without permission prompts. Each agent worked one backlog item in its own isolated, temporary
+git worktree, on a separate `vk/*` branch cut from `integration`, and has no push rights. The agents built and
+tested code and documents on those branches, including this update. The owner reviews every branch before anything
+merges and decides what merges. Agents did not independently review each other's work.
 
 **No model other than Ollama runs inside the product.** Claude is a development tool only: it writes and tests
 code. The product has no Claude or OpenAI adapter and no demo or mock mode (decision D-015). Its only model provider
