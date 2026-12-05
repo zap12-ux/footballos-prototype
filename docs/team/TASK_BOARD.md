@@ -5,7 +5,7 @@ Statuses: Ready · In progress · Ready for review · Integrated · Verified · 
 the integrated branch by the lead or QA, evidence linked. Updated by the lead only.
 
 Last updated: 2026-12-05 (current-state refresh). The rows below are the October build history and were not
-edited after 2026-10-25; read them together with "Current state" here and with DECISIONS.md D-014 to D-024.
+edited after 2026-10-25; read them together with "Current state" here and with DECISIONS.md D-014 to D-025.
 Execution mode of the October build: lead + parallel subagents in worktrees (see DECISIONS.md D-001).
 
 ## Current state (2026-12-05)
@@ -19,19 +19,21 @@ Execution mode of the October build: lead + parallel subagents in worktrees (see
   CSV (D-018); plan sharing panel and recipient page; film and document delete; term review and playbook
   re-extraction; playbook reading warnings and a truthful extraction row; duplicate-upload message; a callout that
   gives the reason a segment was skipped; accessible names on label-table cell buttons.
-- **Tooling:** QC agent (`tools/qc-agent`: scanners, findings ledger, delivery gate) with an advisory CI job (D-022);
-  workspace dependencies are built only when stale (QC-0038); vitest 2.1 to 4.1.12 (D-023).
+- **Tooling:** QC agent (`tools/qc-agent`: scanners, findings ledger, delivery gate) with an advisory CI job (D-023);
+  workspace dependencies are built only when stale (QC-0038); vitest 2.1 to 4.1.12 (D-024).
 - **Tests, last run:** contracts 85, ai 120, api 115, web 223. These counts were supplied by the owner from the last
   run; they were not re-run for this edit.
 - **AI, live vs not:** label inference ran live once (2026-11-29, `qwen3-vl:8b-instruct`, one fixture clip, 12
   unreviewed proposals in 23 s; D-019). The playbook model step has not been run live. Accuracy is not measured.
 - **Open backlog items:** 1, 3, 4, 5, 6, 7, 8, 10, 12, 25, 26. Also open: the fixture anonymization check, real
   schedule files, other authenticator apps for the QR code, and the recorded walkthrough.
-- **In progress today on `vk/*` branches** (agents started from a local kanban board, run without permission prompts in isolated worktrees, D-024; each
-  in its own worktree cut from `integration` at d879d99; nothing merged): `vk/2bfb-task-1-privacy-s`,
-  `vk/269c-task-2-evidence`, `vk/4d90-task-3-share-lin`, `vk/e5b5-task-4-re-extrac`, `vk/be32-task-5-browser-s`,
-  `vk/2360-task-6-schedule`, and `vk/39f2-task-7-documenta` (this documentation refresh). When this was written
-  those branches had no commits beyond `integration`. Board task numbers are not backlog item numbers.
+- **Committed and awaiting owner merge (2026-12-05):** seven `vk/*` branches, each cut from `integration` at d879d99
+  and carrying its work as a commit: `vk/2bfb-task-1-privacy-s`, `vk/269c-task-2-evidence`,
+  `vk/4d90-task-3-share-lin`, `vk/e5b5-task-4-re-extrac`, `vk/be32-task-5-browser-s`, `vk/2360-task-6-schedule`
+  and `vk/39f2-task-7-documenta` (this documentation refresh). Per the project manager they are verified; the
+  per-branch results are in each branch's own report, not re-run here. The agents were started from a local kanban
+  board and run without permission prompts in isolated worktrees (D-025). None is merged to `integration`; the
+  owner reviews each. Board task numbers are not backlog item numbers.
 - **Not described here:** `docs/team/briefs/` and `docs/qa/QA_REPORT_A6.md`, which another agent is editing.
 
 

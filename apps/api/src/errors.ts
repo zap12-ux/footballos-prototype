@@ -24,6 +24,6 @@ export const errors = {
   forbidden: (message = 'Not permitted') => new ApiError('forbidden', message),
   notFound: (what = 'Record') => new ApiError('not_found', `${what} not found`),
   conflict: (message: string, details?: Record<string, unknown>) => new ApiError('conflict', message, details),
-  rateLimited: (retryAfterSec: number) => new ApiError('rate_limited', 'Too many attempts; try again later', { retryAfterSec }),
+  rateLimited: (retryAfterSec: number, message = 'Too many attempts; try again later') => new ApiError('rate_limited', message, { retryAfterSec }),
   internal: () => new ApiError('internal', 'Internal error'),
 };

@@ -13,7 +13,7 @@ let t: TestApp;
 let f: Awaited<ReturnType<typeof seedTeamWithStaff>>;
 let other: Awaited<ReturnType<typeof seedTeamWithStaff>>;
 beforeAll(async () => {
-  t = makeTestApp();
+  t = makeTestApp({ PLAYBOOK_REEXTRACT_COOLDOWN_SEC: '0' }); // the cooldown has its own tests (coaching-playbook-cooldown.test.ts)
   f = await seedTeamWithStaff(t, 'Rerun (demo)');
   other = await seedTeamWithStaff(t, 'Rival (demo)');
 });

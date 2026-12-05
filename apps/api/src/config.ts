@@ -44,6 +44,7 @@ const EnvSchema = z.object({
   ALLOWED_DOCUMENT_TYPES: z.string().default('pdf,txt,md'),
   DOCUMENT_RENDER_DPI: z.coerce.number().int().min(50).max(300).default(110),
   DOCUMENT_OCR: z.enum(['auto', 'off']).default('auto'),
+  PLAYBOOK_REEXTRACT_COOLDOWN_SEC: z.coerce.number().int().min(0).default(60),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
   SIGN_IN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   SIGN_IN_RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(900),
@@ -76,6 +77,8 @@ export type AppConfig = {
     allowedVideoContainers: string[];
     uploadTtlHours: number;
     mediaGrantTtlMin: number;
+    /** Minimum seconds between two re-extractions of one playbook document (0 disables). */
+    playbookReextractCooldownSec: number;
     workerConcurrency: number;
     workerInline: boolean;
     workerPollMs: number;
@@ -142,6 +145,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       allowedVideoContainers: e.ALLOWED_VIDEO_CONTAINERS.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
       uploadTtlHours: e.UPLOAD_TTL_HOURS,
       mediaGrantTtlMin: e.MEDIA_GRANT_TTL_MIN,
+      playbookReextractCooldownSec: e.PLAYBOOK_REEXTRACT_COOLDOWN_SEC,
       workerConcurrency: e.WORKER_CONCURRENCY,
       workerInline: e.WORKER_INLINE,
       workerPollMs: e.WORKER_POLL_MS,
