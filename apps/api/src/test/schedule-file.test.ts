@@ -2,7 +2,7 @@ import { crc32, deflateRawSync } from 'node:zlib';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SCHEDULE_FILE_MAX_BYTES } from '@footballos/contracts';
-import { pdfLinesToRows, readScheduleFile } from '../services/schedule-file.js';
+import { findTime, pdfLinesToRows, readScheduleFile } from '../services/schedule-file.js';
 import { previewSchedule } from '../services/schedule-import.js';
 import { call, makeTestApp, seedTeamWithStaff, type TestApp } from './helpers.js';
 
@@ -126,13 +126,13 @@ describe('pdfLinesToRows', () => {
       '2026-08-01',
     );
     expect(rows).toEqual([
-      ['1', '2026-09-04', '19:00', 'Riverbend Otters (demo)', 'home'],
-      ['', '2026-09-11', '19:30', 'Cedar Hollow Lynx (demo)', 'away'],
-      ['', '2026-09-18', '', 'Bye', ''],
-      ['', '2026-10-02', '19:00', 'Maple Ridge Hawks (demo)', 'home'],
-      ['', '2026-10-09', '18:30', 'Pine Valley Wolves (demo)', 'away'],
-      ['', '2026-10-16', '', 'Hillcrest Rams (demo)', 'home'],
-      ['', '2026-10-30', '', 'Attleboro Bears (demo)', ''],
+      ['1', '2026-09-04', '19:00', 'Riverbend Otters (demo)', 'home', ''],
+      ['', '2026-09-11', '19:30', 'Cedar Hollow Lynx (demo)', 'away', ''],
+      ['', '2026-09-18', '', 'Bye', '', ''],
+      ['', '2026-10-02', '19:00', 'Maple Ridge Hawks (demo)', 'home', ''],
+      ['', '2026-10-09', '18:30', 'Pine Valley Wolves (demo)', 'away', ''],
+      ['', '2026-10-16', '', 'Hillcrest Rams (demo)', 'home', ''],
+      ['', '2026-10-30', '', 'Attleboro Bears (demo)', '', ''],
     ]);
     expect(warnings.join(' ')).toMatch(/1 line with a date but no opponent was skipped/);
     expect(warnings.join(' ')).toMatch(/year \(2026\) was assumed/);
@@ -154,7 +154,7 @@ describe('readScheduleFile: PDF', () => {
     });
     const r = await readScheduleFile(Buffer.from(await doc.save()), 'schedule.pdf', { seasonStartsOn: '2026-08-01' });
     expect(r.source).toBe('pdf');
-    expect(r.csv.split('\n')[0]).toBe('Week,Date,Time,Opponent,Location');
+    expect(r.csv.split('\n')[0]).toBe('Week,Date,Time,Opponent,Location,Type');
     expect(r.csv).toContain('2026-09-04,19:00,Riverbend Otters (demo),home');
     expect(r.csv).toContain('2026-09-11,19:30,Cedar Hollow Lynx (demo),away');
     expect(r.csv).toContain('2026-09-18,,Bye');
@@ -222,5 +222,35 @@ describe('POST /teams/:teamId/schedule-imports/file', () => {
     expect((await upload('schedule.xlsx', SCHEDULE_XLSX, null)).status).toBe(401);
     expect((await upload('schedule.xlsx', SCHEDULE_XLSX, f.hc.cookie, crypto.randomUUID())).status).toBe(404);
     expect((await upload('schedule.xlsx', SCHEDULE_XLSX, f.oc.cookie)).status).toBe(201);
+  });
+});
+
+describe('realistic schedule lines (backlog 24)', () => {
+  it('reads am/pm times, including noon and midnight', () => {
+    expect(findTime('7:00 PM')?.hhmm).toBe('19:00');
+    expect(findTime('10:30 AM')?.hhmm).toBe('10:30');
+    expect(findTime('12:00 PM')?.hhmm).toBe('12:00');
+    expect(findTime('12:15 AM')?.hhmm).toBe('00:15');
+    expect(findTime('1 p.m.')?.hhmm).toBe('13:00');
+  });
+
+  it('takes a bare leading number as the week and keeps it out of the opponent', () => {
+    const { rows } = pdfLinesToRows(['1 Fri, Sep 4 7:00 PM Cedar Falls Lions Home', '10 Fri, Nov 6 10:30 AM Summit Ridge Eagles Away'], '2026-08-01');
+    expect(rows).toEqual([
+      ['1', '2026-09-04', '19:00', 'Cedar Falls Lions', 'home', ''],
+      ['10', '2026-11-06', '10:30', 'Summit Ridge Eagles', 'away', ''],
+    ]);
+  });
+
+  it('flags scrimmage lines and keeps the team name clean', () => {
+    const { rows } = pdfLinesToRows(['Fri, Aug 21 7:00 PM Pine Ridge Wolves Away Scrimmage', 'Aug 28 Jamboree at Lakeview Falcons'], '2026-08-01');
+    expect(rows[0]).toEqual(['', '2026-08-21', '19:00', 'Pine Ridge Wolves', 'away', 'scrimmage']);
+    expect(rows[1]![3]).toBe('Lakeview Falcons');
+    expect(rows[1]![5]).toBe('jamboree');
+  });
+
+  it('turns a BYE line into a bye row with no location', () => {
+    const { rows } = pdfLinesToRows(['4 Fri, Sep 25 BYE'], '2026-08-01');
+    expect(rows).toEqual([['4', '2026-09-25', '', 'Bye', '', '']]);
   });
 });

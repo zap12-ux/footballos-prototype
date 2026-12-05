@@ -131,7 +131,12 @@ function xlsxToCsv(bytes: Buffer, seasonStartsOn: string, warnings: string[]): s
     timeCol = headers.length - 1;
   }
   let yearAssumed = false;
-  const out = data.map((r) => {
+  // Footnotes and other free text under the table ("Schedule subject to change") have no opponent and no date.
+  const oppCol = headers.findIndex((h) => mapping[h] === 'opponent');
+  const isGameRow = (r: (typeof data)[number]): boolean => !!r[oppCol]?.text.trim() || (dateCol >= 0 && (!!r[dateCol]?.text.trim() || !!r[dateCol]?.time));
+  const noteRows = data.filter((r) => !isGameRow(r)).length;
+  if (noteRows > 0) warnings.push(`${noteRows} row${noteRows === 1 ? '' : 's'} with no opponent and no date (notes or footers) ${noteRows === 1 ? 'was' : 'were'} skipped.`);
+  const out = data.filter(isGameRow).map((r) => {
     const cells = headers.map((_h, c) => (r[c]?.text ?? '').trim());
     if (dateCol >= 0 && cells[dateCol] && !parseDateCell(cells[dateCol]!)) {
       const d = findDate(cells[dateCol]!, seasonStartsOn);
@@ -169,10 +174,19 @@ export function pdfLinesToRows(lines: string[], seasonStartsOn: string): { rows:
     if (!line) continue;
     const d = findDate(line, seasonStartsOn);
     if (!d) continue;
-    let rest = `${line.slice(0, d.start).replace(WEEKDAY_TAIL, '')} ${line.slice(d.end)}`;
+    const before = line.slice(0, d.start).replace(WEEKDAY_TAIL, '');
+    let rest = `${before} ${line.slice(d.end)}`;
     const t = findTime(rest);
     if (t) rest = `${rest.slice(0, t.start)} ${rest.slice(t.end)}`;
+    let kind = '';
+    rest = rest.replace(/\b(scrimmage|jamboree|preseason)\b/i, (_m, w: string) => { kind = w.toLowerCase(); return ' '; });
     let week = '';
+    // A bare number ahead of the date is the week column ("1  Fri, Sep 4 ...").
+    const lead = /^\s*(\d{1,2})\s*$/.exec(before);
+    if (lead) {
+      week = lead[1]!;
+      rest = rest.replace(before, ' ');
+    }
     rest = rest.replace(/\b(?:week|wk)\.?\s*#?\s*(\d{1,2})\b/i, (_m, n: string) => { week = n; return ' '; });
     let location = '';
     rest = rest.replace(/\((home|away|neutral|h|a|n)\)/i, (_m, w: string) => {
@@ -185,7 +199,7 @@ export function pdfLinesToRows(lines: string[], seasonStartsOn: string): { rows:
     let opponent = rest.replace(/[|;]+/g, ' ').replace(/^[\s,:\-–—•·]+|[\s,:\-–—•·]+$/g, '').replace(/\s+/g, ' ');
     if (/^(bye|open( date)?)$/i.test(opponent)) opponent = 'Bye';
     if (!/[A-Za-z]{2}/.test(opponent)) { skipped++; continue; }
-    const row = [week, d.iso, t?.hhmm ?? '', opponent, opponent === 'Bye' ? '' : location];
+    const row = [week, d.iso, t?.hhmm ?? '', opponent, opponent === 'Bye' ? '' : location, kind];
     const key = row.join('\u0000');
     if (seen.has(key)) continue;
     seen.add(key);
@@ -204,7 +218,7 @@ async function pdfToCsv(bytes: Buffer, seasonStartsOn: string, warnings: string[
     writeFileSync(file, bytes);
     let result;
     try {
-      result = await extractDocument(file, join(dir, 'out'), { ocr: 'auto', renderDpi: 72, signal: AbortSignal.timeout(90_000) });
+      result = await extractDocument(file, join(dir, 'out'), { ocr: 'off', renderDpi: 72, signal: AbortSignal.timeout(90_000) });
     } catch (e) {
       if (e instanceof DocumentError) throw new ScheduleFileError(e.message);
       if (e instanceof Error && e.name === 'TimeoutError') throw new ScheduleFileError('Reading the PDF took too long. Try an Excel or CSV export instead.');
@@ -213,9 +227,8 @@ async function pdfToCsv(bytes: Buffer, seasonStartsOn: string, warnings: string[
     if (result.pageCount > MAX_PDF_PAGES) throw new ScheduleFileError(`The PDF has ${result.pageCount} pages; schedules longer than ${MAX_PDF_PAGES} pages are not read.`);
     const lines = result.pages.flatMap((p) => (p.text ?? '').split(/\r?\n/));
     if (lines.every((l) => l.trim() === '')) {
-      throw new ScheduleFileError('No text could be read from the PDF. If it is a picture of a schedule, export an Excel or CSV file instead.');
+      throw new ScheduleFileError('This PDF has no text layer (it looks like a scan or a picture of a schedule), so it cannot be read reliably. Export the schedule as an Excel or CSV file from the original program and import that instead.');
     }
-    if (result.ocr.used) warnings.push('Some pages had no text layer and were read by OCR, which is less accurate. Check every row.');
     for (const w of result.warnings.slice(0, 3)) warnings.push(w);
     const parsed = pdfLinesToRows(lines, seasonStartsOn);
     warnings.push(...parsed.warnings);
@@ -223,7 +236,7 @@ async function pdfToCsv(bytes: Buffer, seasonStartsOn: string, warnings: string[
       throw new ScheduleFileError('No schedule rows were found in the PDF. Each game needs a date and an opponent on the same line; try an Excel or CSV export.');
     }
     warnings.push('PDF schedules are read on a best-effort basis: check every row below before applying.');
-    return toCsv([['Week', 'Date', 'Time', 'Opponent', 'Location'], ...parsed.rows]);
+    return toCsv([['Week', 'Date', 'Time', 'Opponent', 'Location', 'Type'], ...parsed.rows]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
