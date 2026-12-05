@@ -2,7 +2,7 @@
 
 Read `COMMON.md`, `tools/agent-console/CONTRACT.md`, `docs/qa/QA_REPORT_A6.md` (defects table)
 and `docs/console/ACCEPTANCE_RUN.md`. Worktree:
-`/Users/zachariahparkhill/Projects/FootballOS/.worktrees/k5-console`, branch `wt/k5-console`.
+`<repo>/.worktrees/k5-console`, branch `wt/k5-console`.
 Allowed paths: `tools/agent-console/**`, `tools/agent-console-ui/**`. The live console on port
 4800 is in use by the team: never start your instance on 4800; use `CONSOLE_PORT=4811` and
 `CONSOLE_DATA_DIR=<absolute>/.data/wt-k5-console`.

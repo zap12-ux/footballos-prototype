@@ -2,7 +2,7 @@
 
 Read `COMMON.md` first, then `docs/team/CONTRACTS.md` §6–§7 and **§14.5, §14.6, §14.8**, and
 `packages/ai/README.md` (your Milestone A work is in `integration`). Worktree:
-`/Users/zachariahparkhill/Projects/FootballOS/.worktrees/d2-ai`, branch `wt/d2-ai`.
+`<repo>/.worktrees/d2-ai`, branch `wt/d2-ai`.
 Allowed paths: `packages/ai/**`, `docs/ai/**`. Still no API key and **no paid call**.
 
 ## Deliverables (commit a WIP after each)

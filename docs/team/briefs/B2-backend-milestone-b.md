@@ -1,7 +1,7 @@
 # Brief B2 — Backend / Team Platform Engineer, Milestone B (tasks B1, B2, B4-api, B5-api)
 
 Read `COMMON.md` first, then `docs/team/CONTRACTS.md` **§14 in full** (authoritative), §5–§7,
-§13, and `apps/api/README.md`. Worktree: `/Users/zachariahparkhill/Projects/FootballOS/.worktrees/b2-backend`,
+§13, and `apps/api/README.md`. Worktree: `<repo>/.worktrees/b2-backend`,
 branch `wt/b2-backend` (from `integration`). Allowed paths: `apps/api/**`, `packages/contracts/**`
 (you own migrations and contracts). Ports/data: API 8789, worker in the same process for dev
 (`WORKER_INLINE=true`), `FOOTBALLOS_DATA_DIR=.data/wt-b2` (absolute path when you export it).

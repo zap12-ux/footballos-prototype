@@ -331,7 +331,7 @@ packages, none is a runtime dependency of `apps/api`, `packages/*` or the consol
 ## Appendix A — `console-scenarios.mjs run` output (third, clean run)
 
 ```
-console http://127.0.0.1:4810, data dir /Users/zachariahparkhill/Desktop/Developing AI Solutions/FootballOS/.worktrees/e-qa/tools/agent-console/.data/wt-e-console
+console http://127.0.0.1:4810, data dir <repo>/.worktrees/e-qa/tools/agent-console/.data/wt-e-console
 PASS  healthz  -- {"ok":true,"serverTime":"2026-10-25T17:47:14.029Z"}
 PASS  leadctl run create  -- 900de86f-4fec-4b65-b025-e95de17a82de
 PASS  leadctl agent register x2 returns distinct ids and tokens  -- d51d26e1-4146-497c-bba7-8e859b61fa31 / 2324f66c-07f4-44d0-9464-93f8e0763cb6
@@ -367,7 +367,7 @@ PASS  auth check runs before body validation (bad token + bad body -> 401, not 4
 PASS  report_task_result completed -> ready_for_review; status integrated rejected (400); agent PATCH -> 401; owner integrated without verification rejected  -- task=ready_for_review forged=400 agentPatch=401 ownerNoVerif=400 validation_error
 PASS  report_task_result with the same clientRequestId is a duplicate (no second result)  -- duplicate=true
 PASS  secret-looking strings in agent messages are redacted in stored events  -- "token [redacted] and [redacted] and [redacted]"
-snapshot written to /private/tmp/claude-501/-Users-zachariahparkhill-Desktop-Developing-AI-Solutions-FootballOS/9135af88-b578-4ebc-adf9-ce3c8b368c06/scratchpad/console-snapshot3.json (run 900de86f-4fec-4b65-b025-e95de17a82de)
+snapshot written to <scratch>/9135af88-b578-4ebc-adf9-ce3c8b368c06/scratchpad/console-snapshot3.json (run 900de86f-4fec-4b65-b025-e95de17a82de)
 
 33 passed, 2 failed, 0 skipped
 ```

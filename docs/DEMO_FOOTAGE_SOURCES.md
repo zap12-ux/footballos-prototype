@@ -75,7 +75,7 @@ https://archive.org/download/VarsityFOOTBALL2012-11-02-12CHSvsMonterey/VarsityFO
 - **Auburn University archival film, 1953** — CC BY-NC 4.0, digitized 16mm, 640x480.
   Auburn vs Ole Miss 1953-10-03: https://archive.org/details/rg-84-film-1953-ole-miss
 - Full list of 110 CC-tagged football items from the Internet Archive query is saved at
-  `/private/tmp/claude-501/-Users-zachariahparkhill-Desktop-Developing-AI-Solutions-FootballOS/2fb524ac-5120-4bff-be31-104d07920303/scratchpad/ia/football_cc.tsv`
+  `<scratch>/2fb524ac-5120-4bff-be31-104d07920303/scratchpad/ia/football_cc.tsv`
   (scratch copy; regenerate with the archive.org advanced search `licenseurl:* AND football AND mediatype:movies`).
 - **Avoid (ND):** the Cincinnati-area "WCT" games (St. Xavier, Colerain, Winton Woods…),
   DoubleACS Attleboro games, MMU Vermont games, and the Pennsylvania `cmscpav` /

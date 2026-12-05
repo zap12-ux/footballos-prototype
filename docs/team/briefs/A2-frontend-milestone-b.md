@@ -2,7 +2,7 @@
 
 Read `COMMON.md` first, then `docs/team/CONTRACTS.md` **§14** (authoritative for every call you
 make), §5–§7, and `apps/web/README.md` (your Milestone A shell is in `integration`). Worktree:
-`/Users/zachariahparkhill/Projects/FootballOS/.worktrees/a2-frontend`, branch `wt/a2-frontend`.
+`<repo>/.worktrees/a2-frontend`, branch `wt/a2-frontend`.
 Allowed paths: `apps/web/**`. Web dev port 5174; API proxy target `http://127.0.0.1:8789` (B's
 dev API may not be running; everything must also work in `VITE_API_MODE=mock`).
 

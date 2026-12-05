@@ -1,7 +1,7 @@
 # Brief A3 — Product Designer / Frontend Engineer, Milestone C (task C4)
 
 Read `COMMON.md` first, then `docs/team/CONTRACTS.md` **§15** (authoritative), §3, §8–§11, and
-`apps/web/README.md`. Worktree: `/Users/zachariahparkhill/Projects/FootballOS/.worktrees/a3-frontend`,
+`apps/web/README.md`. Worktree: `<repo>/.worktrees/a3-frontend`,
 branch `wt/a3-frontend`. Allowed paths: `apps/web/**`. Web dev port 5174; API proxy target
 `http://127.0.0.1:8789` (B's dev API may not be running; everything must also work in
 `VITE_API_MODE=mock`). The Backend engineer builds §15 in parallel; code against the contract

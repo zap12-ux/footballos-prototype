@@ -1,7 +1,7 @@
 # Brief D3 — Applied AI / Scouting Engineer, Milestone C (task C3-lib)
 
 Read `COMMON.md` first, then `docs/team/CONTRACTS.md` **§15.1, §15.3, §15.4, §15.5**, §8, §10,
-§11, and `packages/ai/README.md`. Worktree: `/Users/zachariahparkhill/Projects/FootballOS/.worktrees/d3-ai`,
+§11, and `packages/ai/README.md`. Worktree: `<repo>/.worktrees/d3-ai`,
 branch `wt/d3-ai`. Allowed paths: `packages/ai/**`, `docs/ai/**`. No key, **no paid call**.
 
 ## Deliverables (commit a WIP after each)

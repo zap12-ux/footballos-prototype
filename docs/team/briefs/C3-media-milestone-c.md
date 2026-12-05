@@ -1,7 +1,7 @@
 # Brief C3 — Media / Document Processing Engineer, Milestone C (task C2-lib)
 
 Read `COMMON.md` first, then `docs/team/CONTRACTS.md` **§15.1 and §15.5**, and
-`packages/media/README.md`. Worktree: `/Users/zachariahparkhill/Projects/FootballOS/.worktrees/c3-media`,
+`packages/media/README.md`. Worktree: `<repo>/.worktrees/c3-media`,
 branch `wt/c3-media`. Allowed paths: `packages/media/**`, `fixtures/documents/**`.
 Scratch output: `.data/wt-c3`.
 

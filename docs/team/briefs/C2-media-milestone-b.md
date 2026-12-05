@@ -2,7 +2,7 @@
 
 Read `COMMON.md` first, then `docs/team/CONTRACTS.md` §5 and **§14.8**, and
 `packages/media/README.md` (your own Milestone A work is in `integration`). Worktree:
-`/Users/zachariahparkhill/Projects/FootballOS/.worktrees/c2-media`, branch `wt/c2-media`.
+`<repo>/.worktrees/c2-media`, branch `wt/c2-media`.
 Allowed paths: `packages/media/**`, `fixtures/media/**`. Scratch output: `.data/wt-c2`.
 
 ## Deliverables (commit a WIP after each)
