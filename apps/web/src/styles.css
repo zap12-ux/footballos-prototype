@@ -633,4 +633,7 @@ details.card.help[open] > summary { margin-bottom: 8px; }
   .review-context .review-nav button { min-height: 40px; }
   /* A link that stands alone on its line (empty-state call to action) gets a 40px tap area without changing how it looks. */
   p > a:only-child { display: inline-block; padding: 10px 0; }
+  /* Same for links that head a list row (plan status per unit, film name on a film card). */
+  .plan-status-list > li > a,
+  .asset-head h2 > a { display: inline-flex; align-items: center; min-height: 40px; }
 }
