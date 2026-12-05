@@ -121,7 +121,8 @@ export function planRoutes(ctx: AppContext) {
     // Sharing ------------------------------------------------------------------------------------------
     .post('/plan-versions/:id/share', zv('param', idParam), zv('json', CreateShareLinkRequestSchema.optional().default({ expiresInHours: SHARE_LINK_MAX_HOURS })), (c) => {
       const v = requireVersion(ctx, c.req.valid('param').id, teamIdsOf(c.var.auth));
-      requireMembership(c.var.auth, v.teamId);
+      const m = requireMembership(c.var.auth, v.teamId);
+      assert(policy.canApproveUnitPlan(m, planOf(v).unit).allowed, 'Only the head coach or the unit coordinator shares a plan');
       const r = createShareLink(ctx, c.var.auth.user.id, v, c.req.valid('json').expiresInHours);
       const body: CreateShareLinkResponse = { link: serializeShareLink(r.link), url: r.url, token: r.token };
       return c.json(body, 201);
