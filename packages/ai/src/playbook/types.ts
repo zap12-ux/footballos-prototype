@@ -8,6 +8,7 @@
  * proposed from an image without a model result.
  */
 import type { ConceptKind } from "@footballos/contracts";
+import type { ProviderUnavailableReason } from "../errors.js";
 import type { ModelProvenance } from "../types.js";
 
 /** Where a page's text came from (CONTRACTS §15.1; mirrors C's `extractDocument` output). */
@@ -71,6 +72,10 @@ export interface PageOutcome {
   /** Model path only: the model looked and declined to propose anything. */
   abstained: boolean;
   note: string;
+  /** The model was called for this page and failed; the provider's reason code (no addresses or raw error text). */
+  modelFailure?: ProviderUnavailableReason;
+  /** The page had no text and was never sent to the model because an earlier failure stopped the model step. */
+  notAttempted?: boolean;
 }
 
 export interface ProposeResult {

@@ -165,8 +165,8 @@ describe('playbook document upload', () => {
     expect(await screen.findByText('Base offense install')).toBeInTheDocument();
     await chooseAndStart(user, pdf('base.pdf'));
     const status = await screen.findByTestId('document-upload-status');
-    expect(await within(status).findByText('This file is already in the playbook.')).toBeInTheDocument();
-    expect(await within(status).findByText(/“Base offense install” \(Offense\) already holds this exact file; nothing was added\./)).toBeInTheDocument();
+    expect(await within(status).findByText('This exact file was already uploaded as Base offense install.')).toBeInTheDocument();
+    expect(await within(status).findByText(/It is in Offense; nothing was added\./)).toBeInTheDocument();
     expect(status.closest('[role="status"]')).not.toBeNull();
     // The discarded upload left no second row behind.
     expect(screen.getAllByTestId(/^document-/).filter((el) => el.tagName === 'LI')).toHaveLength(1);

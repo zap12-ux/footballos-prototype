@@ -28,6 +28,7 @@ export { DEFAULT_CONCEPT_VOCABULARY, guessKind, mergeVocabulary } from "./playbo
 export { proposeFromText, dedupeConcepts, dedupeTerms } from "./playbook/heuristics.js";
 export { PAGE_RESPONSE_JSON_SCHEMA, pageResponseSchema, validatePageResponse, type PageResponse } from "./playbook/schema.js";
 export { OllamaPageLabeler, buildPageContextText, PLAYBOOK_PAGE_PROMPT_ID, PLAYBOOK_PAGE_PROMPT_VERSION, type OllamaPageLabelerOptions } from "./playbook/ollama-page-labeler.js";
+export { summarizePageReading, REASONING_ONLY_WARNING, type PageReadingSummary } from "./playbook/warnings.js";
 export { proposeFromPages, loadPageImageFromDisk } from "./playbook/propose.js";
 export * from "./recommendations/types.js";
 export { CONCEPT_KINDS_BY_RECOMMENDATION, REPORT_UNIT_FOR_PLAN_UNIT, classifyFinding, findingFacets, situationLabel, type Classification, type FindingFacets } from "./recommendations/matching.js";

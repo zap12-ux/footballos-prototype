@@ -66,7 +66,7 @@ function UploadStatus({
           {progress.phase === 'uploading' && `Uploading: ${formatBytes(progress.sentBytes)} of ${formatBytes(progress.totalBytes)}${pct !== null ? ` (${pct}%)` : ''}`}
           {progress.phase === 'completing' && 'Finishing…'}
           {progress.phase === 'done' && `Upload complete${submitted ? `: ${submitted.fileName}` : ''}.`}
-          {progress.phase === 'duplicate' && 'This file is already in the playbook.'}
+          {progress.phase === 'duplicate' && (existing ? `This exact file was already uploaded as ${existing.title}.` : 'This exact file was already uploaded.')}
           {progress.phase === 'canceled' && 'Upload canceled.'}
           {progress.phase === 'error' && 'Upload failed.'}
         </strong>
@@ -91,8 +91,8 @@ function UploadStatus({
           {existing === undefined
             ? 'Looking for the existing copy…'
             : existing
-              ? `“${existing.title}” (${UNIT_LABELS[existing.unit]}) already holds this exact file; nothing was added.`
-              : 'This exact file is already stored for your team (as a playbook document in another list or as film); nothing was added.'}{' '}
+              ? `It is in ${UNIT_LABELS[existing.unit]}; nothing was added.`
+              : 'It is already stored for your team (in another list or as film); nothing was added.'}{' '}
           {existing ? <StatusBadge value={existing.status} /> : null}
         </p>
       ) : null}
@@ -136,6 +136,8 @@ export function DocumentUpload({
   const [existing, setExisting] = useState<PlaybookDocument | null | undefined>(undefined);
   const [submitted, setSubmitted] = useState<{ fileName: string; unit: Unit } | null>(null);
   const handle = useRef<UploadHandle | null>(null);
+  // Counts submits so a slow duplicate lookup from an earlier attempt cannot write into a newer one.
+  const attempt = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadUnit = chosenUnit ?? unit;
   const running = isRunning(progress);
@@ -158,6 +160,7 @@ export function DocumentUpload({
       return;
     }
     setOutcome(null);
+    const mine = ++attempt.current;
     setExisting(undefined);
     setSubmitted(null);
     const startedUnit = uploadUnit;
@@ -173,7 +176,14 @@ export function DocumentUpload({
       if (fileInput.current) fileInput.current.value = '';
       onFinished();
     } else if (result.kind === 'duplicate') {
-      setExisting(await findDocumentByAsset(api, teamId, result.existingAssetId));
+      // Never leave "Looking for the existing copy…" up: a slow or failed lookup falls back to the generic message.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 4000);
+      });
+      const found = await Promise.race([findDocumentByAsset(api, teamId, result.existingAssetId), timeout]).catch(() => null);
+      clearTimeout(timer);
+      if (attempt.current === mine) setExisting(found);
     }
   }
 

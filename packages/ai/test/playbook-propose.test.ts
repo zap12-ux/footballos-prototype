@@ -6,7 +6,9 @@ import {
   ProviderUnavailableError,
   guessKind,
   loadPrompt,
+  REASONING_ONLY_WARNING,
   proposeFromPages,
+  summarizePageReading,
   validatePageResponse,
   type LabelPageInput,
   type LabelPageOutput,
@@ -305,5 +307,60 @@ describe("OllamaPageLabeler with a fake Ollama server", () => {
     await expect(labeler.labelPage({ ...input, image: { ...input.image, base64: "" } })).rejects.toMatchObject({ reason: "input_rejected" });
     await expect(labeler.labelPage({ ...input, pageNumber: 0 })).rejects.toMatchObject({ reason: "input_rejected" });
     expect(server.requests).toHaveLength(0);
+  });
+});
+
+describe("summarizePageReading — what the extraction row says", () => {
+  const scan = (n: number): ProposalPage => ({ pageNumber: n, text: null, textSource: "none" });
+  const stale = (n: number) => `Page ${n} has no text layer; OCR is off.`;
+  const good = { abstained: false, rationale: "x", concepts: [{ name: "Counter Trey", kind: "run" as const, description: "", confidence: "high" as const }], terms: [] };
+
+  it("a page the model read loses the no-text-layer warning and is not counted as unread", async () => {
+    const r = await proposeFromPages([scan(1)], { labeler: new FakePageLabeler(() => good), loadImage: fakeImage });
+    expect(summarizePageReading([stale(1)], [scan(1)], r.pages)).toEqual({ warnings: [], pagesWithoutText: 0 });
+  });
+
+  it("an OCR-failed warning for a page the model then read is dropped too; for an unread page it stays", async () => {
+    const r = await proposeFromPages([scan(1)], { labeler: new FakePageLabeler(() => good), loadImage: fakeImage });
+    const ocrFailed = (n: number) => `Page ${n}: OCR failed (engine said /tmp/x boom)`;
+    expect(summarizePageReading([ocrFailed(1)], [scan(1)], r.pages).warnings).toEqual([]);
+    expect(summarizePageReading([ocrFailed(2)], [scan(1), scan(2)], r.pages).warnings).toEqual([ocrFailed(2)]);
+  });
+
+  it("a truncated page and a timed-out page are named in plain words; no raw error text", async () => {
+    const reasons = ["truncated_output", "network"] as const;
+    let n = 0;
+    const labeler = new FakePageLabeler(() => new ProviderUnavailableError({ provider: "ollama", reason: reasons[n++]!, retryable: true, message: "http://10.0.0.5:11434 boom" }));
+    const pages = [scan(1), scan(2)];
+    const r = await proposeFromPages(pages, { labeler, loadImage: fakeImage });
+    const s = summarizePageReading([stale(1), stale(2)], pages, r.pages);
+    expect(s.warnings).toEqual([
+      stale(1),
+      stale(2),
+      "Page 1: the model could not read this page (its answer was cut off at the token limit), so nothing was proposed from it.",
+      "Page 2: the model could not read this page (it did not answer in time), so nothing was proposed from it.",
+    ]);
+    expect(s.pagesWithoutText).toBe(2);
+    expect(s.warnings.join(" ")).not.toContain("10.0.0.5");
+  });
+
+  it("reasoning-only stops the job: one clear warning and the count of pages never attempted", async () => {
+    const labeler = new FakePageLabeler(() => new ProviderUnavailableError({ provider: "ollama", reason: "model_reasoning_only", retryable: false, message: "thinking" }));
+    const pages = [scan(1), scan(2), scan(3)];
+    const r = await proposeFromPages(pages, { labeler, loadImage: fakeImage });
+    expect(labeler.calls).toHaveLength(1);
+    const s = summarizePageReading([], pages, r.pages);
+    expect(s.warnings).toEqual([REASONING_ONLY_WARNING, "2 pages were not attempted."]);
+    expect(s.pagesWithoutText).toBe(3);
+  });
+
+  it("a mixed job keeps the stale warning only for the page that was not read", async () => {
+    let n = 0;
+    const labeler = new FakePageLabeler(() => (n++ === 0 ? good : new ProviderUnavailableError({ provider: "ollama", reason: "invalid_model_output", retryable: true, message: "bad" })));
+    const pages = [scan(1), scan(2)];
+    const r = await proposeFromPages(pages, { labeler, loadImage: fakeImage });
+    const s = summarizePageReading([stale(1), stale(2)], pages, r.pages);
+    expect(s.warnings).toEqual([stale(2), "Page 2: the model could not read this page (its answer could not be understood), so nothing was proposed from it."]);
+    expect(s.pagesWithoutText).toBe(1);
   });
 });

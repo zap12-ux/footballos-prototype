@@ -8,7 +8,7 @@ import type { AppContext } from '../context.js';
 import type { Db } from '../db/db.js';
 import { concepts, mediaAssets, modelProvenance, playbookDocuments, playbookPages, playbookVersions, seasons, terms } from '../db/schema.js';
 import { errors } from '../errors.js';
-import type { ExtractDocumentJobResult, ProposeResult } from '../libs/index.js';
+import { summarizePageReading, type ExtractDocumentJobResult, type ProposeResult } from '../libs/index.js';
 import { writeAudit } from './audit.js';
 import { deleteAsset, enqueueDocumentExtraction, type AssetRow, type DocumentJobInput, type DocumentRow } from './media.js';
 import { keyFor } from './storage.js';
@@ -154,7 +154,8 @@ export function persistExtraction(ctx: AppContext, tx: Db, job: Job, result: Ext
       textSource: p.textSource, width: p.width, height: p.height,
     }).run();
   }
-  const warnings = [...result.extraction.warnings];
+  const reading = summarizePageReading(result.extraction.warnings, result.extraction.pages, result.proposals.pages ?? []);
+  const warnings = [...reading.warnings];
   for (const prov of result.proposals.provenance ?? []) {
     tx.insert(modelProvenance).values({
       id: prov.id, teamId: doc.teamId, assetId: doc.assetId, segmentId: null, jobId: job.id, provider: prov.provider, model: prov.model, modelRevision: prov.modelRevision,
@@ -200,7 +201,7 @@ export function persistExtraction(ctx: AppContext, tx: Db, job: Job, result: Ext
   }
   const summary: ExtractionSummary = {
     basis: result.proposals.basis, note: result.proposals.note, warnings, conceptsProposed, termsProposed,
-    pagesWithoutText: result.extraction.pages.filter((p) => p.textSource === 'none').length,
+    pagesWithoutText: reading.pagesWithoutText,
   };
   tx.update(playbookDocuments)
     .set({ pageCount: result.extraction.pageCount, status: total > 0 ? 'review' : 'extracted', extraction: summary, updatedAt: nowIso })

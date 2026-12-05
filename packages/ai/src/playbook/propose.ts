@@ -86,7 +86,7 @@ export async function proposeFromPages(pages: ProposalPage[], options: ProposeOp
       continue;
     }
     if (modelStopped) {
-      outcomes.push({ pageNumber: page.pageNumber, textSource: "none", basis: "none", concepts: 0, terms: 0, abstained: false, note: `Page ${page.pageNumber}: not sent to the model (${modelStopped}).` });
+      outcomes.push({ pageNumber: page.pageNumber, textSource: "none", basis: "none", concepts: 0, terms: 0, abstained: false, note: `Page ${page.pageNumber}: not sent to the model (${modelStopped}).`, notAttempted: true });
       continue;
     }
 
@@ -121,7 +121,7 @@ export async function proposeFromPages(pages: ProposalPage[], options: ProposeOp
       if (!isProviderUnavailable(err)) throw err;
       // Job-wide conditions stop further calls; page-local ones only skip this page.
       if (err.reason === "unreachable" || err.reason === "model_missing" || err.reason === "model_not_vision" || err.reason === "model_reasoning_only") modelStopped = `${err.reason}: ${err.message}`;
-      outcomes.push({ pageNumber: page.pageNumber, textSource: "none", basis: "none", concepts: 0, terms: 0, abstained: false, note: `Page ${page.pageNumber}: model unavailable (${err.reason}); nothing proposed.` });
+      outcomes.push({ pageNumber: page.pageNumber, textSource: "none", basis: "none", concepts: 0, terms: 0, abstained: false, note: `Page ${page.pageNumber}: model unavailable (${err.reason}); nothing proposed.`, modelFailure: err.reason });
     }
   }
 
