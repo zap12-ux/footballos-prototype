@@ -4,33 +4,35 @@ Statuses: Ready · In progress · Ready for review · Integrated · Verified · 
 "Integrated" = merged to `integration` with the full suite green. "Verified" = exercised on
 the integrated branch by the lead or QA, evidence linked. Updated by the lead only.
 
-Last updated: 2026-11-29 (MFA QR code, schedule file import). The rows below are the October build history and were not
-edited after 2026-10-25; read them together with "Current state" here and with DECISIONS.md D-014 to D-018.
+Last updated: 2026-12-05 (current-state refresh). The rows below are the October build history and were not
+edited after 2026-10-25; read them together with "Current state" here and with DECISIONS.md D-014 to D-024.
 Execution mode of the October build: lead + parallel subagents in worktrees (see DECISIONS.md D-001).
 
-## Current state (2026-11-28)
+## Current state (2026-12-05)
 
 - **Milestones K, A, B, C** are integrated as the rows below record. Row text that names an Anthropic or OpenAI
   adapter (A4, C3) describes the original plan: those adapters were removed on 2026-11-27 (D-015).
-- **Iteration 1** (merged 2026-11-21, round-two staff reviews merged 2026-11-22): unsaved-work guard, evidence
-  links, approval history (D-014), mock persistence. The in-browser mock API was retired by D-015 and survives only
-  as a test fixture.
-- **ProdV1.0** (2026-11-27): demo modes removed; the app runs against `apps/api` with Ollama as the only model
-  provider (D-015).
-- **Module 13, scope A** (sign-in, film upload, coach label review, game plan approval, playbook page): defect,
-  accessibility, test and docs fixes are being prepared as patches for the owner to apply on `integration`.
-  They are not merged yet.
-- **MFA enrollment QR code** (2026-11-29, D-017): the `/enroll-mfa` page can show a QR code for the authenticator
-  key, drawn in the browser by `apps/web/src/components/qr/`; the typed key, Copy key and link remain. Unit tests
-  and a one-off independent decode are done, and the owner scanned it with Google Authenticator and confirmed
-  enrollment on the running app (owner-reported). Other authenticator apps and a recorded walk are not done.
-- **Schedule file import** (2026-11-29, D-018): the Schedule page's import card accepts an Excel (.xlsx), PDF or
-  CSV file and shows the usual preview with notes on how it was read; no new dependency, no schema change. Tests
-  with generated files are done; real schedule files, a scanned-PDF check and a browser walk are not.
-- **First live AI run** (2026-11-29, D-019): label inference ran live on one fixture clip with `qwen3-vl:8b-instruct`
-  and produced 12 unreviewed proposals in 23 s. Accuracy, the playbook model step and further clips are not done.
-- **Not done yet:** accuracy measurement, the playbook model step live, the fixture anonymization check, the
-  recorded walkthrough. Nothing in this repo claims them.
+- **Product:** the app runs against `apps/api` with Ollama as the only model provider; demo modes are gone (D-015).
+  Iteration 1 (unsaved-work guard, evidence links, approval history, D-014) is merged. The Module 13 patch stack
+  (defect, accessibility, test and documentation fixes) is applied on `integration`.
+- **Live on `integration` since 2026-11-28:** MFA enrollment QR code (D-017); schedule import from Excel, PDF and
+  CSV (D-018); plan sharing panel and recipient page; film and document delete; term review and playbook
+  re-extraction; playbook reading warnings and a truthful extraction row; duplicate-upload message; a callout that
+  gives the reason a segment was skipped; accessible names on label-table cell buttons.
+- **Tooling:** QC agent (`tools/qc-agent`: scanners, findings ledger, delivery gate) with an advisory CI job (D-022);
+  workspace dependencies are built only when stale (QC-0038); vitest 2.1 to 4.1.12 (D-023).
+- **Tests, last run:** contracts 85, ai 120, api 115, web 223. These counts were supplied by the owner from the last
+  run; they were not re-run for this edit.
+- **AI, live vs not:** label inference ran live once (2026-11-29, `qwen3-vl:8b-instruct`, one fixture clip, 12
+  unreviewed proposals in 23 s; D-019). The playbook model step has not been run live. Accuracy is not measured.
+- **Open backlog items:** 1, 3, 4, 5, 6, 7, 8, 10, 12, 25, 26. Also open: the fixture anonymization check, real
+  schedule files, other authenticator apps for the QR code, and the recorded walkthrough.
+- **In progress today on `vk/*` branches** (agents started from a local kanban board with approvals on, D-024; each
+  in its own worktree cut from `integration` at d879d99; nothing merged): `vk/2bfb-task-1-privacy-s`,
+  `vk/269c-task-2-evidence`, `vk/4d90-task-3-share-lin`, `vk/e5b5-task-4-re-extrac`, `vk/be32-task-5-browser-s`,
+  `vk/2360-task-6-schedule`, and `vk/39f2-task-7-documenta` (this documentation refresh). When this was written
+  those branches had no commits beyond `integration`. Board task numbers are not backlog item numbers.
+- **Not described here:** `docs/team/briefs/` and `docs/qa/QA_REPORT_A6.md`, which another agent is editing.
 
 
 ## Milestone K — Agent Build Console (required before substantial parallel product work)

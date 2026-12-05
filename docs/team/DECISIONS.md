@@ -301,3 +301,28 @@ the session cookie without the Secure flag (found in the production-mode check o
 **Consequences.** A production build served over plain http, for example on a laptop, will not keep its session
 unless `COOKIE_SECURE=false` is set. Development is unchanged (false), because some browsers refuse Secure cookies
 over plain http on localhost. An existing untracked `.env` that already says `COOKIE_SECURE=false` keeps that value.
+
+## D-022 · 2026-12-05 · The QC scan runs in CI as an advisory job
+**Decision.** `.github/workflows/ci.yml` has a `qc` job that builds the web bundle, then runs `npm run qc -- scan`
+and `npm run qc -- gate --quiet`. The job has `continue-on-error: true`, so it never blocks a merge. `--quiet` is a
+count-only gate mode. The ledger stays on the runner and is not uploaded.
+**Why.** The repository is public, so CI logs must not list unfixed findings. Advisory first shows the gate's counts
+before the team decides whether to enforce it.
+**Consequences.** A failing gate shows as a warning, not a red build. Making it blocking means removing
+`continue-on-error`, which would be a later decision.
+
+## D-023 · 2026-12-05 · Vitest upgraded from 2.1 to 4.1.12
+**Decision.** Every workspace that tests with vitest moved to 4.1.12.
+**Why.** The QC dependency scan found two high-severity advisories in the 2.1 line (QC-0012, QC-0015), both
+dev-only. The upgrade clears them.
+**Consequences.** The lockfile shrank by about 1,200 lines. Local test config written for vitest 2 may need review.
+
+## D-024 · 2026-12-05 · Coding agents run from a local kanban board, with approvals on
+**Decision.** Backlog items can be worked in parallel by Claude Code agents launched from a local kanban board. Each
+task gets its own git worktree and a `vk/*` branch cut from `integration`. Tool approvals stay on, the owner reviews
+each branch before anything merges, and agents do not push. The existing rules still apply: Ollama only, no demo
+modes, no real names or emails, anonymized fixtures only. This sits beside D-001 (lead plus subagents in `wt/*`
+worktrees) and does not replace it.
+**Why.** Independent items can proceed at once without sharing a working tree.
+**Consequences.** Branches may touch the same files, so the owner resolves any merge conflicts. The board is local
+and is not part of the repository. `docs/AI_USE_DISCLOSURE.md` states this use.
