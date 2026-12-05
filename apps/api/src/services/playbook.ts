@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type {
   Concept, CreateConceptRequest, CreatePlaybookVersionRequest, CreateTermRequest, ExtractionStatus, ExtractionSummary, PatchConceptRequest, PatchTermRequest,
@@ -6,7 +7,7 @@ import type {
 import type { Job } from '@footballos/media';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/db.js';
-import { concepts, mediaAssets, modelProvenance, playbookDocuments, playbookPages, playbookVersions, seasons, terms } from '../db/schema.js';
+import { auditEvents, concepts, mediaAssets, modelProvenance, playbookDocuments, playbookPages, playbookVersions, seasons, terms } from '../db/schema.js';
 import { errors } from '../errors.js';
 import { summarizePageReading, type ExtractDocumentJobResult, type ProposeResult } from '../libs/index.js';
 import { writeAudit } from './audit.js';
@@ -71,6 +72,18 @@ export function listPages(ctx: AppContext, documentId: string): PageRow[] {
   return ctx.db.select().from(playbookPages).where(eq(playbookPages.documentId, documentId)).orderBy(asc(playbookPages.pageNumber)).all();
 }
 
+/**
+ * Stable page id: a UUID v5 of the page number inside the document's own namespace, so a re-run rewrites each page
+ * under the id it already had and anything holding a page id keeps working.
+ */
+export function stablePageId(documentId: string, pageNumber: number): string {
+  const h = createHash('sha1').update(Buffer.from(documentId.replace(/-/g, ''), 'hex')).update(`page:${pageNumber}`).digest();
+  h[6] = (h[6]! & 0x0f) | 0x50;
+  h[8] = (h[8]! & 0x3f) | 0x80;
+  const x = h.subarray(0, 16).toString('hex');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+
 export function getPage(ctx: AppContext, pageId: string): PageRow | undefined {
   return ctx.db.select().from(playbookPages).where(eq(playbookPages.id, pageId)).get();
 }
@@ -90,6 +103,14 @@ export function deleteDocument(ctx: AppContext, actorUserId: string, doc: Docume
 export async function rerunExtraction(ctx: AppContext, actorUserId: string, doc: DocumentRow): Promise<Job> {
   const asset = ctx.db.select().from(mediaAssets).where(eq(mediaAssets.id, doc.assetId)).get();
   if (!asset || asset.status === 'deleted') throw errors.conflict('The document file was deleted; upload it again', { reason: 'deleted' });
+  // Per-document cooldown, measured from the last audited re-run (so it survives a restart).
+  const cooldownSec = ctx.config.limits.playbookReextractCooldownSec;
+  if (cooldownSec > 0) {
+    const last = ctx.db.select({ at: auditEvents.at }).from(auditEvents)
+      .where(and(eq(auditEvents.action, 'playbook.extraction_rerun'), eq(auditEvents.targetId, doc.id))).orderBy(desc(auditEvents.at)).get();
+    const waitMs = last ? Date.parse(last.at) + cooldownSec * 1000 - ctx.now().getTime() : 0;
+    if (waitMs > 0) throw errors.rateLimited(Math.ceil(waitMs / 1000), 'This document was re-extracted a moment ago. Wait before running it again.');
+  }
   // Atomic claim first: only one caller moves review/extracted/failed -> extracting; the loser gets 409.
   const claim = ctx.db.update(playbookDocuments).set({ status: 'extracting', updatedAt: ctx.now().toISOString() })
     .where(and(eq(playbookDocuments.id, doc.id), inArray(playbookDocuments.status, ['review', 'extracted', 'failed']))).run();
@@ -148,7 +169,7 @@ export function persistExtraction(ctx: AppContext, tx: Db, job: Job, result: Ext
   }
   tx.delete(playbookPages).where(eq(playbookPages.documentId, doc.id)).run();
   for (const p of result.extraction.pages) {
-    const id = crypto.randomUUID();
+    const id = stablePageId(doc.id, p.pageNumber);
     tx.insert(playbookPages).values({
       id, documentId: doc.id, pageNumber: p.pageNumber, imageKey: p.imagePath ? safeKey(ctx, p.imagePath) : null, ocrText: p.text, ocrConfidence: p.ocrConfidence,
       textSource: p.textSource, width: p.width, height: p.height,
