@@ -13,7 +13,7 @@ import { stubMediaPlayback } from '../shell/harness';
 const ASSET = '/app/film/asset-westmoor-1?game=game-w10';
 
 /** The fake API hides deleted films, so serve the same asset as deleted from a wrapped GET. */
-function renderDeleted(who: string) {
+function renderDeleted(who: string, path = ASSET) {
   workspaceStore.reset();
   draftStore.reset();
   const api = createFakeApi({ latencyMs: 0, signedInAs: who });
@@ -22,7 +22,7 @@ function renderDeleted(who: string) {
   return render(
     <ApiProvider api={api}>
       <AuthProvider>
-        <RouterProvider router={createTestRouter(ASSET)} />
+        <RouterProvider router={createTestRouter(path)} />
       </AuthProvider>
     </ApiProvider>,
   );
@@ -44,6 +44,13 @@ describe('flow: deleted film notice', () => {
     expect(notice).toHaveTextContent('This film was deleted. The video can no longer be played. Its plays, labels and any plan notes that cite it stay on record.');
     expect(notice).not.toHaveTextContent(/Deleted on/);
     expect(screen.queryByRole('button', { name: 'Delete this film' })).not.toBeInTheDocument();
+    expect(document.querySelector('video')).toBeNull();
+  });
+
+  it('names the requested timestamp when an evidence link lands on a deleted film', async () => {
+    renderDeleted('user-head', `${ASSET}&t=42`);
+    const notice = await screen.findByTestId('deleted-notice');
+    expect(notice).toHaveTextContent('This film was deleted; the cited snap at 0:42 is no longer available.');
     expect(document.querySelector('video')).toBeNull();
   });
 
