@@ -25,13 +25,14 @@ const inferred = (key: string, value: string | null, abstained = false) => ({
 });
 
 /** Persists an inference exactly as the worker does: through the store's transactional hook. */
-function persistInference(result: InferLabelsResult): void {
+function persistInference(result: InferLabelsResult): string {
   const job: Job = {
     id: crypto.randomUUID(), teamId: alpha.team.id, assetId, kind: 'infer_labels', status: 'succeeded', progress: { done: 1, total: 1, message: 'done' }, attempt: 1, maxAttempts: 3,
     leaseExpiresAt: null, workerId: 'test', idempotencyKey: 'x', configVersion: 'test', error: null, requestedBy: alpha.oc.user.id, createdAt: t.clock.now.toISOString(),
     startedAt: null, finishedAt: null, canceledAt: null, input: null, result, notBeforeAt: null, cancelRequestedAt: null,
   };
   t.ctx.db.transaction((tx) => t.ctx.jobStore.hooks.onSucceeded!(job, result, tx));
+  return job.id;
 }
 
 async function labelsOf(segmentId: string, cookie = alpha.vw.cookie): Promise<Record<string, any>> {
@@ -262,5 +263,29 @@ describe('§14.6 scouting from stored labels', () => {
     const list = await call(t, 'GET', `${base}/snapshots`, undefined, alpha.vw.cookie);
     expect(list.body.items).toHaveLength(1);
     expect((await call(t, 'GET', `${base}/snapshots`, undefined, beta.hc.cookie)).status).toBe(404);
+  });
+});
+
+describe('skipped plays across every inference batch', () => {
+  it('a play skipped in an older batch and answered by a later run is not skipped; a play never re-run keeps its skip', async () => {
+    const [playA, playB] = [seg[0]!, seg[1]!];
+    t.clock.advanceMs(1000);
+    const older = persistInference({
+      perSegment: [], costUsd: 0,
+      skipped: [
+        { segmentId: playA, reason: 'no_frames', detail: 'no frame extracted at 4 planned timestamps' },
+        { segmentId: playB, reason: 'provider_unavailable', detail: 'invalid_model_output: not JSON' },
+      ],
+    });
+    t.clock.advanceMs(1000);
+    // second batch covers only playA, and answers it
+    persistInference({ perSegment: [{ segmentId: playA, labels: [inferred('play_type', 'run')], provenance: provenance(crypto.randomUUID()) }], skipped: [], costUsd: 0 });
+
+    const res = await call(t, 'GET', `/api/v1/assets/${assetId}/skipped-plays`, undefined, alpha.vw.cookie);
+    expect(res.status).toBe(200);
+    const mine = res.body.items.filter((x: any) => x.segmentId === playA || x.segmentId === playB);
+    expect(mine).toEqual([{ segmentId: playB, jobId: older, reason: 'provider_unavailable', detail: 'invalid_model_output: not JSON' }]);
+
+    expect((await call(t, 'GET', `/api/v1/assets/${assetId}/skipped-plays`, undefined, beta.hc.cookie)).status).toBe(404);
   });
 });

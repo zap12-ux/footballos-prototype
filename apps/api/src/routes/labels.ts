@@ -7,7 +7,7 @@ import { zv } from '../http/validate.js';
 import { assert, policy, requireAuth, requireMembership, type AppEnv } from '../http/guards.js';
 import { requireAsset } from '../services/media.js';
 import { requireSegment } from '../services/segments.js';
-import { enqueueInference } from '../services/inference.js';
+import { enqueueInference, latestSkippedPlays } from '../services/inference.js';
 import { serializeJob } from '../services/jobs.js';
 import {
   bulkAccept, correctLabel, getLabel, listLabelsForAsset, listLabelsForSegment, listProvenanceForAsset, listRevisions, serializeLabel, serializeProvenance, serializeRevision,
@@ -41,6 +41,12 @@ export function labelRoutes(ctx: AppContext) {
       const a = requireAsset(ctx, assetId, teamIdsOf(c.var.auth));
       requireMembership(c.var.auth, a.teamId);
       return c.json({ items: listLabelsForAsset(ctx, a.id).map(serializeLabel) }, 200);
+    })
+    .get('/assets/:assetId/skipped-plays', zv('param', assetParam), (c) => {
+      const { assetId } = c.req.valid('param');
+      const a = requireAsset(ctx, assetId, teamIdsOf(c.var.auth));
+      requireMembership(c.var.auth, a.teamId);
+      return c.json({ items: latestSkippedPlays(ctx, a) }, 200);
     })
     .patch('/labels/:labelId', zv('param', labelParam), zv('json', PatchLabelRequestSchema), (c) => {
       const { labelId } = c.req.valid('param');

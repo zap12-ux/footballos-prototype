@@ -36,6 +36,7 @@ import type {
   Upload,
   UploadContext,
   User,
+  SkippedPlaysResponse,
 } from './contracts';
 
 /** Thrown by every Api implementation; mirrors the CONTRACTS §2 error envelope. */
@@ -223,6 +224,8 @@ export interface Api {
     provenance(assetId: string): Promise<ModelProvenance[]>;
     /** §14.5: `202 { jobs }`; with no provider the job fails truthfully with `provider_unavailable`. */
     infer(assetId: string, input?: { segmentIds?: string[]; labelKeys?: LabelKey[] }): Promise<ProcessingJob[]>;
+    /** Latest inference result per play across every succeeded batch for the asset (skips only). */
+    skippedPlays(assetId: string): Promise<SkippedPlaysResponse['items']>;
   };
   scouting: {
     report(teamId: string, opponentId: string, query: ScoutingQuery): Promise<ScoutingReport>;

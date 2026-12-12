@@ -224,6 +224,7 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
       revisions: async (labelId) => (await json(v1.labels[':labelId'].revisions.$get({ param: { labelId } }))).items,
       bulkAccept: (assetId, input) => json(v1.assets[':assetId'].labels['bulk-accept'].$post({ param: { assetId }, json: input })),
       provenance: async (assetId) => (await json(v1.assets[':assetId'].provenance.$get({ param: { assetId } }))).items,
+      skippedPlays: async (assetId) => (await json(v1.assets[':assetId']['skipped-plays'].$get({ param: { assetId } }))).items,
       infer: async (assetId, input = {}) => (await json(v1.assets[':assetId'].infer.$post({ param: { assetId }, json: input }))).jobs,
     },
     scouting: {

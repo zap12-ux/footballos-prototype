@@ -3,7 +3,7 @@ import { idempotencyKeyFor, type Job } from '@footballos/media';
 import type { AppContext } from '../context.js';
 import { errors } from '../errors.js';
 import { enqueueJob } from '../jobs/enqueue.js';
-import type { InferLabelsJobInput } from '@footballos/ai';
+import type { InferLabelsJobInput, InferLabelsResult } from '@footballos/ai';
 import { inferConfigVersion } from '../jobs/worker.js';
 import { LABEL_KEYS } from './labels.js';
 import type { AssetRow } from './media.js';
@@ -48,4 +48,31 @@ export async function enqueueInference(ctx: AppContext, userId: string, asset: A
     }
   }
   return jobs;
+}
+
+export interface SkippedPlay { segmentId: string; jobId: string; reason: string; detail: string }
+
+/**
+ * The latest result per play across every succeeded `infer_labels` job for the asset. Jobs are
+ * applied in finish order, so a play skipped in an older batch and answered by a later run is not
+ * skipped, and a play never re-run keeps its skip and reason. Jobs without a result are ignored.
+ */
+export function latestSkippedPlays(ctx: AppContext, asset: AssetRow): SkippedPlay[] {
+  const jobs: Job[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = ctx.jobStore.listPage({ teamId: asset.teamId, assetId: asset.id, status: ['succeeded'], limit: 200, cursor });
+    jobs.push(...page.items.filter((j) => j.kind === 'infer_labels'));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  const at = (j: Job) => j.finishedAt ?? j.createdAt;
+  jobs.sort((a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id));
+  const latest = new Map<string, SkippedPlay | null>();
+  for (const j of jobs) {
+    const r = j.result as Partial<InferLabelsResult> | null;
+    if (!r) continue;
+    for (const p of r.perSegment ?? []) latest.set(p.segmentId, null);
+    for (const s of r.skipped ?? []) latest.set(s.segmentId, { segmentId: s.segmentId, jobId: j.id, reason: String(s.reason), detail: String(s.detail ?? '').slice(0, 500) });
+  }
+  return [...latest.values()].filter((v): v is SkippedPlay => v !== null);
 }

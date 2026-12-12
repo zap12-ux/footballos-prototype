@@ -14,9 +14,9 @@ const ASSET_ID = 'asset-westmoor-1';
 const ASSET = `/app/film/${ASSET_ID}?game=game-w10`;
 
 type Skip = { segmentId: string; reason: string; detail: string };
-type Pick = (segmentIds: string[]) => Skip[];
+type Pick = (segmentIds: string[], rejectedIds: string[]) => Skip[];
 
-/** Serve a succeeded infer job (newest) whose skipped list is chosen from the asset's real segments. */
+/** Serve a succeeded infer job (newest) and the asset's latest per-play skips, chosen from the asset's real segments. */
 async function renderWithJob(pick: Pick) {
   workspaceStore.reset();
   draftStore.reset();
@@ -25,11 +25,14 @@ async function renderWithJob(pick: Pick) {
   const realSegs = api.media.segments.bind(api.media);
   api.media.jobs = async (teamId, query) => {
     const list = await realJobs(teamId, query);
-    const ids = (await realSegs(ASSET_ID)).map((s) => s.id);
     const base = list[0]!;
-    const skipped = pick(ids);
-    const job = { ...base, id: 'job-skip', assetId: ASSET_ID, kind: 'infer_labels' as const, status: 'succeeded' as const, error: null, createdAt: '2099-01-01T00:00:00.000Z', ...(skipped.length ? { skipped } : {}) };
+    const job = { ...base, id: 'job-skip', assetId: ASSET_ID, kind: 'infer_labels' as const, status: 'succeeded' as const, error: null, createdAt: '2099-01-01T00:00:00.000Z' };
     return [job, ...list.filter((j) => j.id !== 'job-skip')];
+  };
+  api.labels.skippedPlays = async () => {
+    const segs = await realSegs(ASSET_ID);
+    const rejected = segs.filter((s) => s.reviewStatus === 'rejected').map((s) => s.id);
+    return pick(segs.map((s) => s.id), rejected).map((s) => ({ ...s, jobId: 'job-skip' }));
   };
   const out = render(
     <ApiProvider api={api}>
@@ -85,6 +88,15 @@ describe('flow: skipped plays after inference', () => {
     const note = await screen.findByTestId('skipped-plays');
     expect(note).toHaveTextContent(`The model skipped 1 of ${total} plays.`);
     expect(note).not.toHaveTextContent(`of ${all} plays`);
+  });
+
+  it('does not count a skip on a play that has since been rejected', async () => {
+    const { total } = await renderWithJob((ids, rejected) => [
+      { segmentId: rejected[0] ?? ids[0]!, reason: 'no_frames', detail: 'x' },
+      { segmentId: ids.find((id) => !rejected.includes(id))!, reason: 'no_frames', detail: 'x' },
+    ]);
+    const note = await screen.findByTestId('skipped-plays');
+    expect(note).toHaveTextContent(`The model skipped 1 of ${total} plays.`);
   });
 
   it('shows no callout when nothing was skipped', async () => {

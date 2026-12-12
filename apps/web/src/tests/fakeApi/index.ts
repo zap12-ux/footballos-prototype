@@ -738,6 +738,11 @@ export function createFakeApi(options: FakeApiOptions = {}): Api {
         }
         return delay({ accepted, skipped });
       },
+      async skippedPlays(assetId) {
+        // The fake never runs a model, so no batch ever skips a play; tests that need skips override this.
+        assetOrFail(assetId);
+        return delay([]);
+      },
       async provenance(assetId) {
         assetOrFail(assetId);
         const ids = new Set(db.labels.filter((l) => db.segments.some((s) => s.id === l.segmentId && s.assetId === assetId)).map((l) => l.provenanceId));

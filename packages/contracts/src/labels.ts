@@ -165,3 +165,9 @@ export const BulkAcceptResponseSchema = z.object({
   skipped: z.number().int().nonnegative(),
 });
 export type BulkAcceptResponse = z.infer<typeof BulkAcceptResponseSchema>;
+
+/** `GET /assets/:assetId/skipped-plays`: plays whose latest inference result across every succeeded `infer_labels` job is a skip. */
+export const SkippedPlaysResponseSchema = z.object({
+  items: z.array(z.object({ segmentId: IdSchema, jobId: IdSchema, reason: z.string(), detail: z.string().max(500) })),
+});
+export type SkippedPlaysResponse = z.infer<typeof SkippedPlaysResponseSchema>;

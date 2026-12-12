@@ -346,6 +346,9 @@ Implemented by B in `apps/api`; consumed by A in `apps/web`; library pieces from
   new `ModelProvenance`; it never changes `accepted` when `accepted.status ∈ {accepted, corrected}`.
 - `GET /segments/:segmentId/labels` → `{ items: Label[] }`; `GET /assets/:assetId/labels` →
   `{ items: Label[] }` (all segments, for review tables).
+- `GET /assets/:assetId/skipped-plays` → `{ items: { segmentId, jobId, reason, detail }[] }`: per play, the latest
+  result across every succeeded `infer_labels` job for the asset (jobs applied in finish order; a later answer clears
+  an earlier skip, a play never re-run keeps its skip and reason). `ProcessingJob.skipped` stays per job.
 - `PATCH /labels/:labelId { accepted: { value, status: 'accepted'|'corrected'|'unknown'|'rejected' }, reason?, expectedVersion }`
   → `{ label, changed }`; writes a `LabelRevision` unless the request is a no-op (`changed:false`);
   `GET /labels/:labelId/revisions` → `{ items }`.

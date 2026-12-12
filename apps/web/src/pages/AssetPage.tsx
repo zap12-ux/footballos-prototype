@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useApi, useAction, useResource } from '../api/hooks';
 import { ApiError } from '../api/api';
-import type { Label, MediaAsset, ModelProvenance, PlaySegment, ProcessingJob } from '../api/contracts';
+import type { Label, MediaAsset, ModelProvenance, PlaySegment, ProcessingJob, SkippedPlaysResponse } from '../api/contracts';
+
+type SkippedPlay = SkippedPlaysResponse['items'][number];
 import { useMe } from '../auth/AuthContext';
 import { DataState, EmptyState, PageHeader, SaveStatus, StatusBadge, formatBytes, formatDateTime, formatSeconds, humanize } from '../components/shell/ui';
 import { JobList } from '../components/film/JobList';
@@ -270,9 +272,13 @@ export function AssetPage() {
 
   const inferJobs = jobs.jobs.filter((j) => j.kind === 'infer_labels').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const latestInfer: ProcessingJob | undefined = inferJobs[0];
-  const skippedPlays = (latestInfer?.status === 'succeeded' ? (latestInfer.skipped ?? []) : [])
+  // The latest result per play across every succeeded batch, so a skip from an older batch still counts until a later run answers it.
+  // Re-fetched whenever a succeeded inference job appears.
+  const succeededInferKey = inferJobs.filter((j) => j.status === 'succeeded').map((j) => j.id).join(',');
+  const skipResource = useResource(async () => (asset ? api.labels.skippedPlays(asset.id) : []), [api, asset?.id, succeededInferKey]);
+  const skippedPlays = (skipResource.data ?? [])
     .map((sk) => ({ sk, seg: segments.find((s) => s.id === sk.segmentId) }))
-    .filter((x): x is { sk: NonNullable<ProcessingJob['skipped']>[number]; seg: PlaySegment } => x.seg !== undefined)
+    .filter((x): x is { sk: SkippedPlay; seg: PlaySegment } => x.seg !== undefined && x.seg.reviewStatus !== 'rejected')
     .sort((a, b) => a.seg.index - b.seg.index);
   // Inference runs on plays that are not rejected, so those are the plays a skip count is measured against.
   const inferablePlays = segments.filter((s) => s.reviewStatus !== 'rejected').length;
@@ -423,6 +429,7 @@ export function AssetPage() {
                     <strong>Inference failed.</strong> {latestInfer.error?.message ?? 'No detail recorded.'}
                   </p>
                 ) : null}
+                {skipResource.status === 'error' ? <p className="small" role="alert">Skipped plays could not be loaded. Reload the page to try again.</p> : null}
                 {skippedPlays.length > 0 ? (
                   <div className="callout warn" role="status" data-testid="skipped-plays">
                     <p>
