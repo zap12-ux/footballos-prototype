@@ -32,3 +32,4 @@ Thumbs.db
 # never commit nested worktrees
 .worktrees/
 __pycache__/
+scripts/pod/pod.env
