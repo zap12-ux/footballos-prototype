@@ -1,0 +1,20 @@
+{
+  "name": "@footballos/agent-governor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Global CPU governor: samples host CPU and keeps only a few agents running at a time so CPU is concentrated, not spread. Owner tooling, not part of the product.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "bin": { "agent-governor": "bin/agent-governor.mjs" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.6.3",
+    "vitest": "^4.1.12"
+  }
+}
