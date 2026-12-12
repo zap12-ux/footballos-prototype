@@ -325,6 +325,34 @@ describe('§15.3 recommendations and §15.4 unit plans', () => {
     expect((await call(t, 'POST', url, {}, f.hc.cookie)).status).toBe(201);
   });
 
+  it('share link label: optional, round-trips create/list/revoke, never on the recipient page', async () => {
+    const url = api(`/plan-versions/${approvedId}/share`);
+    const bad = await call(t, 'POST', url, { label: 'x'.repeat(81) }, dc.cookie);
+    expect(bad.status).toBe(400);
+    expect((await call(t, 'POST', url, { label: '   ' }, dc.cookie)).status).toBe(400);
+
+    const plain = await call(t, 'POST', url, {}, dc.cookie);
+    expect(plain.status).toBe(201);
+    expect(plain.body.link.label).toBeNull();
+
+    const labelled = await call(t, 'POST', url, { label: '  Varsity OC  ' }, dc.cookie);
+    expect(labelled.status).toBe(201);
+    expect(labelled.body.link.label).toBe('Varsity OC');
+
+    const listed = await call(t, 'GET', api(`/plan-versions/${approvedId}/share-links`), undefined, dc.cookie);
+    const row = listed.body.items.find((l: { id: string }) => l.id === labelled.body.link.id);
+    expect(row.label).toBe('Varsity OC');
+    expect(listed.body.items.find((l: { id: string }) => l.id === plain.body.link.id).label).toBeNull();
+
+    const pub = await t.app.request(api(`/shared/${labelled.body.token}`));
+    expect(pub.status).toBe(200);
+    expect(JSON.stringify(await pub.json())).not.toContain('Varsity OC');
+
+    expect((await call(t, 'DELETE', api(`/share-links/${labelled.body.link.id}`), undefined, dc.cookie)).status).toBe(204);
+    const after = await call(t, 'GET', api(`/plan-versions/${approvedId}/share-links`), undefined, dc.cookie);
+    expect(after.body.items.find((l: { id: string }) => l.id === labelled.body.link.id).label).toBe('Varsity OC');
+  });
+
   it('every new route answers 404 across teams', async () => {
     const o = other.hc.cookie;
     const checks: [string, string, unknown?][] = [

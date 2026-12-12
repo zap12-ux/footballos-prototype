@@ -9,7 +9,7 @@ const PLANS = '/app/plans?unit=offense&game=game-w10';
 const HOUR = 3_600_000;
 
 function link(id: string, over: Partial<ShareLink> = {}): ShareLink {
-  return { id, teamId: 'team-hawks', targetType: 'plan_version', targetId: 'pv-off-1', tokenHash: `hash-${id}`, expiresAt: new Date(Date.now() + 24 * HOUR).toISOString(), createdBy: 'user-oc', revokedAt: null, ...over } as ShareLink;
+  return { id, teamId: 'team-hawks', targetType: 'plan_version', targetId: 'pv-off-1', tokenHash: `hash-${id}`, expiresAt: new Date(Date.now() + 24 * HOUR).toISOString(), createdBy: 'user-oc', revokedAt: null, label: null, ...over } as ShareLink;
 }
 
 /** Stateful stand-in for the three share routes; records every call. */
@@ -23,8 +23,8 @@ function fakeShareServer(initial: ShareLink[] = [], opts: { notApproved?: boolea
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     if (method === 'POST' && url.endsWith('/share')) {
       if (opts.notApproved) return json({ error: { code: 'conflict', message: 'Only an approved plan version can be shared', details: { reason: 'not_approved' } } }, 409);
-      const hours = (JSON.parse(String(init?.body)) as { expiresInHours: number }).expiresInHours;
-      const l = link(`new-${links.length + 1}`, { expiresAt: new Date(Date.now() + hours * HOUR).toISOString(), createdBy: 'user-head' });
+      const body = JSON.parse(String(init?.body)) as { expiresInHours: number; label?: string };
+      const l = link(`new-${links.length + 1}`, { expiresAt: new Date(Date.now() + body.expiresInHours * HOUR).toISOString(), createdBy: 'user-head', label: body.label ?? null });
       links.push(l);
       return json({ link: l, url: `https://share.example.test/s/secret-token-${links.length}`, token: `secret-token-${links.length}` }, 201);
     }
@@ -74,6 +74,27 @@ describe('flow: plan sharing (HC-02)', () => {
     await screen.findByRole('heading', { level: 2, name: 'Share this approved plan' });
     expect(screen.queryByLabelText('Share link')).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain('secret-token');
+  });
+
+  it('a recipient label is sent with the create, shown as the first column, and named in the revoke confirmation', async () => {
+    const user = userEvent.setup();
+    await openApproved(user, 'user-head');
+    await screen.findByRole('heading', { level: 2, name: 'Share this approved plan' });
+    await user.type(screen.getByRole('textbox', { name: 'Who is this for?' }), 'Varsity OC');
+    await user.click(screen.getByRole('button', { name: 'Create link' }));
+    await waitFor(() => expect(screen.getByTestId('share-status')).toHaveTextContent(/Link created/));
+    const createCall = server.fn.mock.calls.find(([input, init]) => String(input).endsWith('/share') && init?.method === 'POST');
+    expect(JSON.parse(String(createCall?.[1]?.body))).toEqual({ expiresInHours: 72, label: 'Varsity OC' });
+    expect(screen.getByRole('textbox', { name: 'Who is this for?' })).toHaveValue('');
+
+    const table = await screen.findByRole('table');
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers[0]).toHaveTextContent('Recipient');
+    const row = within(table).getAllByRole('row').find((r) => within(r).queryByText('Varsity OC'));
+    expect(row).toBeDefined();
+    expect(within(row!).getAllByRole('cell')[0]).toHaveTextContent('Varsity OC');
+    await user.click(within(row!).getByRole('button', { name: 'Revoke' }));
+    expect(within(row!).getByText('Revoke the link for Varsity OC?')).toBeInTheDocument();
   });
 
   it('lists Active, Expired and Revoked links with Revoke only on the active one', async () => {

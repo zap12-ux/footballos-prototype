@@ -10,7 +10,7 @@ import type { PlanVersionRow } from './plans.js';
 export type ShareLinkRow = typeof shareLinks.$inferSelect;
 
 export const serializeShareLink = (s: ShareLinkRow): ShareLink => ({
-  id: s.id, teamId: s.teamId, targetType: s.targetType as ShareLink['targetType'], targetId: s.targetId, tokenHash: s.tokenHash, expiresAt: s.expiresAt, createdBy: s.createdBy, revokedAt: s.revokedAt,
+  id: s.id, teamId: s.teamId, targetType: s.targetType as ShareLink['targetType'], targetId: s.targetId, tokenHash: s.tokenHash, expiresAt: s.expiresAt, createdBy: s.createdBy, revokedAt: s.revokedAt, label: s.label,
 });
 
 export function hashToken(token: string): string {
@@ -21,14 +21,14 @@ export function hashToken(token: string): string {
  * §15.4 share link for an approved plan version. The raw token (32 random bytes, base64url) is
  * returned once; only its sha256 is stored. Lifetime at most 72 h (owner decision 2026-10-25).
  */
-export function createShareLink(ctx: AppContext, actorUserId: string, v: PlanVersionRow, expiresInHours: number): { link: ShareLinkRow; token: string; url: string } {
+export function createShareLink(ctx: AppContext, actorUserId: string, v: PlanVersionRow, expiresInHours: number, label: string | null = null): { link: ShareLinkRow; token: string; url: string } {
   if (v.status !== 'approved') throw errors.conflict('Only an approved plan version can be shared', { currentStatus: v.status, reason: 'not_approved' });
   const hours = Math.min(expiresInHours, SHARE_LINK_MAX_HOURS);
   const token = randomBytes(32).toString('base64url');
   const now = ctx.now();
   const row: ShareLinkRow = {
     id: crypto.randomUUID(), teamId: v.teamId, targetType: 'plan_version', targetId: v.id, tokenHash: hashToken(token), expiresAt: new Date(now.getTime() + hours * 3_600_000).toISOString(),
-    createdBy: actorUserId, createdAt: now.toISOString(), revokedAt: null, revokedBy: null,
+    createdBy: actorUserId, createdAt: now.toISOString(), revokedAt: null, revokedBy: null, label,
   };
   ctx.db.insert(shareLinks).values(row).run();
   writeAudit(ctx, { teamId: v.teamId, actorUserId, action: 'plan.shared', targetType: 'plan_version', targetId: v.id, details: { shareLinkId: row.id, expiresAt: row.expiresAt, hours } });

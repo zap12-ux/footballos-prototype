@@ -126,6 +126,9 @@ export type PlanComment = z.infer<typeof PlanCommentSchema>;
 export const ShareTargetTypeSchema = z.enum(['plan_version', 'report_snapshot']);
 export type ShareTargetType = z.infer<typeof ShareTargetTypeSchema>;
 
+/** Free-text note on who a link is for (e.g. "Varsity OC"). Staff-only: never sent to the recipient page. */
+export const ShareLinkLabelSchema = z.string().trim().min(1).max(80);
+
 export const ShareLinkSchema = z.object({
   id: IdSchema,
   teamId: IdSchema,
@@ -136,6 +139,8 @@ export const ShareLinkSchema = z.object({
   expiresAt: TimestampSchema,
   createdBy: IdSchema,
   revokedAt: TimestampSchema.nullable(),
+  /** Recipient label set at creation; null for links created before labels existed or without one. */
+  label: ShareLinkLabelSchema.nullable(),
 });
 export type ShareLink = z.infer<typeof ShareLinkSchema>;
 
@@ -202,6 +207,8 @@ export type CreatePlanCommentRequest = z.infer<typeof CreatePlanCommentRequestSc
 export const CreateShareLinkRequestSchema = z.object({
   /** Hours until expiry; at most `SHARE_LINK_MAX_HOURS` (72), default 72. Longer requests are a validation error. */
   expiresInHours: z.number().positive().max(SHARE_LINK_MAX_HOURS).default(SHARE_LINK_MAX_HOURS),
+  /** Optional recipient label, 1 to 80 characters after trimming. */
+  label: ShareLinkLabelSchema.optional(),
 });
 export type CreateShareLinkRequest = z.infer<typeof CreateShareLinkRequestSchema>;
 

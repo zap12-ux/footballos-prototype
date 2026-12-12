@@ -559,4 +559,6 @@ export const shareLinks = sqliteTable('share_links', {
   createdAt: text('created_at').notNull(),
   revokedAt: text('revoked_at'),
   revokedBy: text('revoked_by'),
+  /** Recipient note set by the creator (staff-only). Nullable: links created before 0005 have none. */
+  label: text('label'),
 }, (t) => [uniqueIndex('share_links_token_hash_unique').on(t.tokenHash), index('share_links_team_idx').on(t.teamId), index('share_links_target_idx').on(t.targetType, t.targetId)]);
