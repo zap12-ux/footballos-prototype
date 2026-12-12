@@ -20,7 +20,8 @@ export type ConceptRow = typeof concepts.$inferSelect;
 export type TermRow = typeof terms.$inferSelect;
 
 /** What the hosted `extract_document` handler returns: C's extraction plus D's proposals. */
-export type ExtractionJobResult = { extraction: ExtractDocumentJobResult; proposals: ProposeResult };
+/** `modelUnavailable` is set when the Ollama preflight failed: the extraction still ran, but no model read a page. */
+export type ExtractionJobResult = { extraction: ExtractDocumentJobResult; proposals: ProposeResult; modelUnavailable?: string | null };
 
 // Serialization ---------------------------------------------------------------------------------
 
@@ -176,7 +177,10 @@ export function persistExtraction(ctx: AppContext, tx: Db, job: Job, result: Ext
     }).run();
   }
   const reading = summarizePageReading(result.extraction.warnings, result.extraction.pages, result.proposals.pages ?? []);
-  const warnings = [...reading.warnings];
+  // Say so even when text or OCR carried every page: the coach must know the model did not run.
+  const warnings = result.modelUnavailable
+    ? [`The AI model was unavailable (${result.modelUnavailable}), so no page was read by a model. Proposals come only from the text layer and OCR.`, ...reading.warnings]
+    : [...reading.warnings];
   for (const prov of result.proposals.provenance ?? []) {
     tx.insert(modelProvenance).values({
       id: prov.id, teamId: doc.teamId, assetId: doc.assetId, segmentId: null, jobId: job.id, provider: prov.provider, model: prov.model, modelRevision: prov.modelRevision,
