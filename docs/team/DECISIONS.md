@@ -301,3 +301,13 @@ the session cookie without the Secure flag (found in the production-mode check o
 **Consequences.** A production build served over plain http, for example on a laptop, will not keep its session
 unless `COOKIE_SECURE=false` is set. Development is unchanged (false), because some browsers refuse Secure cookies
 over plain http on localhost. An existing untracked `.env` that already says `COOKIE_SECURE=false` keeps that value.
+
+## D-022 · 2026-12-05 · Playbook re-extraction has a per-document cooldown and stable page ids
+**Decision.** `POST /playbook/documents/:id/re-extract` answers 429 (`rate_limited`, `details.retryAfterSec`) when the
+same document was re-run less than `PLAYBOOK_REEXTRACT_COOLDOWN_SEC` seconds ago (default 60, 0 disables). The clock
+is the last `playbook.extraction_rerun` audit event. Page ids are now a UUID v5 of the document id and page number, so
+a re-run keeps every page id.
+**Why.** Backlog 18: the only limit was one active job per document, and a re-run changed every page id, breaking
+anything that cited one. Decided and edited proposals cite `{documentId, pageNumber}`, so they already kept their page.
+**Consequences.** Rapid repeat clicks get a plain "wait before running it again" message. Existing pages keep their old
+random ids until the document is next re-extracted, which is when they move to the derived ids.
