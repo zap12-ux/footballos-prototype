@@ -104,8 +104,9 @@ export function registerJobHandlers(ctx: AppContext): void {
     const status = await checkOllama(ctx.config.ai);
     if (!status.ok) ctx.logger.info('extract_document: model unavailable, text heuristics only', { jobId: h.job.id, reason: status.reason, message: status.message });
     await h.progress({ done: extraction.pageCount, total: extraction.pageCount, message: 'proposing concepts and terms' });
-    const proposals = await proposeFromPages(pages, status.ok ? { labeler: createPageLabeler({ config: ctx.config.ai }) } : { modelUnavailable: describeUnavailable(status) });
-    return { extraction, proposals };
+    const modelUnavailable = status.ok ? null : describeUnavailable(status);
+    const proposals = await proposeFromPages(pages, status.ok ? { labeler: createPageLabeler({ config: ctx.config.ai }) } : { modelUnavailable });
+    return { extraction, proposals, modelUnavailable };
   });
 
   ctx.jobStore.hooks = {

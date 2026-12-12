@@ -28,6 +28,7 @@ export function SharePanel({ version, timeZone, nameOf, shareApi }: { version: G
   const api = useMemo(() => shareApi ?? createShareApi({ baseUrl: import.meta.env.VITE_API_BASE_URL ?? '' }), [shareApi]);
   const links = useResource(() => api.list(version.id), [api, version.id]);
   const [hours, setHours] = useState<number>(72);
+  const [label, setLabel] = useState('');
   const [created, setCreated] = useState<{ url: string } | null>(null);
   const [message, setMessage] = useState('');
   const [copied, setCopied] = useState(false);
@@ -37,8 +38,10 @@ export function SharePanel({ version, timeZone, nameOf, shareApi }: { version: G
   const selectId = `share-${version.id}-hours`;
 
   const create = useAction(async () => {
-    const r = await api.create(version.id, hours);
+    const recipient = label.trim();
+    const r = await api.create(version.id, hours, recipient || undefined);
     setCreated({ url: r.url });
+    setLabel('');
     setCopied(false);
     setMessage('Link created. It is shown once below; copy it now.');
     links.reload();
@@ -77,6 +80,10 @@ export function SharePanel({ version, timeZone, nameOf, shareApi }: { version: G
           void create.run();
         }}
       >
+        <label htmlFor={`${selectId}-label`} className="small">
+          Who is this for?
+        </label>
+        <input id={`${selectId}-label`} type="text" maxLength={80} placeholder="e.g. Varsity OC" value={label} onChange={(e) => setLabel(e.target.value)} />
         <label htmlFor={selectId} className="small">
           Link expires after
         </label>
@@ -132,6 +139,7 @@ export function SharePanel({ version, timeZone, nameOf, shareApi }: { version: G
               <table>
                 <thead>
                   <tr>
+                    <th scope="col">Recipient</th>
                     <th scope="col">Created</th>
                     <th scope="col">Expires</th>
                     <th scope="col">Status</th>
@@ -146,6 +154,7 @@ export function SharePanel({ version, timeZone, nameOf, shareApi }: { version: G
                     const who = nameOf?.(link.createdBy) ?? null;
                     return (
                       <tr key={link.id}>
+                        <td>{link.label ?? <span className="muted">No label</span>}</td>
                         <td>{who ? `Created by ${who}` : 'Created'}</td>
                         <td>{formatDateTime(link.expiresAt, timeZone)}</td>
                         <td>{st === 'active' ? 'Active' : st === 'expired' ? 'Expired' : `Revoked ${formatDateTime(link.revokedAt, timeZone)}`}</td>
@@ -153,6 +162,7 @@ export function SharePanel({ version, timeZone, nameOf, shareApi }: { version: G
                           {st === 'active' ? (
                             confirming === link.id ? (
                               <span className="btn-row">
+                                <span className="small">{link.label ? `Revoke the link for ${link.label}?` : 'Revoke this link?'}</span>
                                 <button type="button" className="danger" disabled={revoke.status === 'saving'} onClick={() => void revoke.run(link)}>
                                   Confirm revoke
                                 </button>

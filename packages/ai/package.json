@@ -19,6 +19,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "eval": "node bin/eval.mjs",
+    "eval:labels": "node bin/eval-labels.mjs",
     "contracts:build": "node ../../scripts/ensure-built.mjs packages/contracts",
     "prebuild": "npm run contracts:build",
     "pretypecheck": "npm run contracts:build",

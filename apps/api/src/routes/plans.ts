@@ -123,7 +123,8 @@ export function planRoutes(ctx: AppContext) {
       const v = requireVersion(ctx, c.req.valid('param').id, teamIdsOf(c.var.auth));
       const m = requireMembership(c.var.auth, v.teamId);
       assert(policy.canApproveUnitPlan(m, planOf(v).unit).allowed, 'Only the head coach or the unit coordinator shares a plan');
-      const r = createShareLink(ctx, c.var.auth.user.id, v, c.req.valid('json').expiresInHours);
+      const { expiresInHours, label } = c.req.valid('json');
+      const r = createShareLink(ctx, c.var.auth.user.id, v, expiresInHours, label ?? null);
       const body: CreateShareLinkResponse = { link: serializeShareLink(r.link), url: r.url, token: r.token };
       return c.json(body, 201);
     })

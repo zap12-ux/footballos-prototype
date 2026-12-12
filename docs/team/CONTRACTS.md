@@ -222,7 +222,7 @@ GamePlanVersion { id, planId, number, status: 'draft'|'in_review'|'approved'|'su
 PlanSection { key: OffenseSectionKey|DefenseSectionKey|SpecialTeamsSectionKey, title, items: PlanItem[] }
 PlanItem { id, text, sourceRecommendationId: string|null, conceptIds: string[], packageIds: string[], order }
 PlanComment { id, versionId, sectionKey: string|null, itemId: string|null, authorUserId, body, createdAt, resolvedAt }
-ShareLink { id, teamId, targetType: 'plan_version'|'report_snapshot', targetId, tokenHash, expiresAt, createdBy, revokedAt }
+ShareLink { id, teamId, targetType: 'plan_version'|'report_snapshot', targetId, tokenHash, expiresAt, createdBy, revokedAt, label: string(1–80)|null }
 
 OffenseSectionKey = 'objectives'|'personnel'|'formations'|'runs'|'passes'|'protections'|'opening_script'|'third_down'|'red_zone'|'short_yardage'|'two_minute'
 DefenseSectionKey = 'opponent_tendencies'|'fronts'|'fits'|'coverages'|'pressures'|'matchups'|'third_down'|'red_zone'|'short_yardage'|'two_minute'
@@ -513,8 +513,8 @@ recommendation grounding). Records are §8–§11; this section fixes routes and
   comparing stored `inputsHash` values against current inputs; never mutates versions.
 - Comments: `GET/POST /plan-versions/:id/comments` (`{ sectionKey?, itemId?, body }`, any member),
   `POST /plan-comments/:id/resolve`.
-- Sharing: `POST /plan-versions/:id/share { expiresInHours ≤ 72 }` (owner decision 2026-10-25; was 168) → `{ link: ShareLink,
-  url }` (token shown once); `GET /shared/:token` → read-only `{ version, team: { name },
+- Sharing: `POST /plan-versions/:id/share { expiresInHours ≤ 72, label? (1–80 chars, free text, staff-only) }` (owner decision 2026-10-25; was 168) → `{ link: ShareLink,
+  url }` (token shown once); the label is returned by create and list, never by `GET /shared/:token`; `GET /shared/:token` → read-only `{ version, team: { name },
   game, unit, expiresAt }` for **approved** versions only, no session required, team-scoped
   token, `410` after expiry or revoke; `DELETE /share-links/:id` (creator or head coach);
   `GET /teams/:teamId/share-links` (head coach). Audit `plan.shared`, `plan.share_revoked`.

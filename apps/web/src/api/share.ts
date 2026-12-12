@@ -14,7 +14,7 @@ export interface ShareApiOptions {
 }
 
 export interface ShareApi {
-  create(versionId: string, expiresInHours: number): Promise<CreateShareLinkResponse>;
+  create(versionId: string, expiresInHours: number, label?: string): Promise<CreateShareLinkResponse>;
   list(versionId: string): Promise<ShareLink[]>;
   revoke(linkId: string): Promise<void>;
   /** Signed-out read of an approved plan by share token; no cookies are sent. */
@@ -58,8 +58,8 @@ export function createShareApi(options: ShareApiOptions = {}): ShareApi {
       const r = await send('GET', `/shared/${encodeURIComponent(token)}`, undefined, 'omit');
       return (await r.json()) as SharedPlanResponse;
     },
-    async create(versionId, expiresInHours) {
-      const payload: CreateShareLinkRequest = { expiresInHours };
+    async create(versionId, expiresInHours, label) {
+      const payload: CreateShareLinkRequest = label ? { expiresInHours, label } : { expiresInHours };
       const r = await send('POST', `/plan-versions/${encodeURIComponent(versionId)}/share`, payload);
       return (await r.json()) as CreateShareLinkResponse;
     },

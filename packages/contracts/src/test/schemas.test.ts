@@ -108,6 +108,16 @@ describe('request schemas', () => {
     expect(schemas.CreateShareLinkRequestSchema.safeParse({ expiresInHours: 168 }).success).toBe(false);
     expect(schemas.CreateShareLinkRequestSchema.parse({ expiresInHours: 1 })).toEqual({ expiresInHours: 1 });
   });
+  it('share link labels are optional free text of 1 to 80 characters, no email check', () => {
+    expect(schemas.CreateShareLinkRequestSchema.parse({ label: 'Varsity OC' })).toEqual({ expiresInHours: 72, label: 'Varsity OC' });
+    expect(schemas.CreateShareLinkRequestSchema.parse({ label: '  Varsity OC  ' }).label).toBe('Varsity OC');
+    expect(schemas.CreateShareLinkRequestSchema.parse({ label: 'coach@example.test' }).label).toBe('coach@example.test');
+    expect(schemas.CreateShareLinkRequestSchema.safeParse({ label: '   ' }).success).toBe(false);
+    expect(schemas.CreateShareLinkRequestSchema.safeParse({ label: 'x'.repeat(81) }).success).toBe(false);
+    expect(schemas.CreateShareLinkRequestSchema.safeParse({ label: 'x'.repeat(80) }).success).toBe(true);
+    expect(schemas.ShareLinkSchema.safeParse({ ...fixtures.ShareLink, label: 'Varsity OC' }).success).toBe(true);
+    expect(schemas.ShareLinkSchema.safeParse({ ...fixtures.ShareLink, label: '' }).success).toBe(false);
+  });
   it('document uploads need a unit and no context; film uploads need a context (§15.1)', () => {
     const base = { filename: 'install.pdf', byteSize: 10, mimeType: 'application/pdf' };
     expect(schemas.CreateUploadRequestSchema.safeParse({ ...base, kind: 'document' }).success).toBe(false);
