@@ -17,6 +17,8 @@ export interface OllamaClientOptions {
   fetchImpl?: FetchLike;
   /** Per-request timeout in milliseconds (default: `DEFAULT_AI_CONFIG.requestTimeoutMs`). */
   timeoutMs?: number;
+  /** Most chat calls in flight per host (default 1); extra calls wait in order. */
+  maxConcurrent?: number;
 }
 
 export interface OllamaShowResult {
@@ -45,6 +47,8 @@ export interface OllamaChatParams {
    * sent when defined: models without the `thinking` capability reject the field.
    */
   think?: boolean;
+  /** CPU threads for this call (`options.num_thread`); omitted lets Ollama choose. */
+  numThread?: number;
 }
 
 export interface OllamaChatResult {
@@ -67,14 +71,43 @@ interface OllamaErrorBody {
 
 const PROVIDER = "ollama" as const;
 
+/** FIFO concurrency gate: at most `limit` tasks run, the rest wait their turn. */
+class Gate {
+  private active = 0;
+  private readonly waiting: Array<() => void> = [];
+  constructor(public limit: number) {}
+  async run<T>(task: () => Promise<T>): Promise<T> {
+    if (this.active >= this.limit) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    this.active++;
+    try {
+      return await task();
+    } finally {
+      this.active--;
+      this.waiting.shift()?.();
+    }
+  }
+}
+
+// One gate per Ollama host, shared by every client in the process, so the labelers together stay within the limit.
+const gates = new Map<string, Gate>();
+function gateFor(host: string, limit: number): Gate {
+  const existing = gates.get(host);
+  if (existing) { existing.limit = limit; return existing; }
+  const gate = new Gate(limit);
+  gates.set(host, gate);
+  return gate;
+}
+
 export class OllamaClient {
   readonly host: string;
   private readonly fetchImpl: FetchLike;
   private readonly timeoutMs: number;
+  private readonly gate: Gate;
 
   constructor(opts: OllamaClientOptions) {
     this.host = opts.host.replace(/\/+$/, "");
     this.timeoutMs = opts.timeoutMs ?? DEFAULT_AI_CONFIG.requestTimeoutMs;
+    this.gate = gateFor(this.host, Math.max(1, opts.maxConcurrent ?? DEFAULT_AI_CONFIG.maxConcurrentCalls));
     if (opts.fetchImpl) {
       this.fetchImpl = opts.fetchImpl;
     } else {
@@ -97,7 +130,11 @@ export class OllamaClient {
     return { capabilities, details: body.details ?? null };
   }
 
-  async chat(params: OllamaChatParams): Promise<OllamaChatResult> {
+  chat(params: OllamaChatParams): Promise<OllamaChatResult> {
+    return this.gate.run(() => this.chatNow(params));
+  }
+
+  private async chatNow(params: OllamaChatParams): Promise<OllamaChatResult> {
     const body = (await this.request(
       "POST",
       "/api/chat",
@@ -107,7 +144,7 @@ export class OllamaClient {
         format: params.format,
         keep_alive: params.keepAlive,
         ...(params.think === undefined ? {} : { think: params.think }),
-        options: { temperature: 0, num_predict: params.numPredict, ...(params.numCtx === undefined ? {} : { num_ctx: params.numCtx }) },
+        options: { temperature: 0, num_predict: params.numPredict, ...(params.numCtx === undefined ? {} : { num_ctx: params.numCtx }), ...(params.numThread === undefined ? {} : { num_thread: params.numThread }) },
         messages: [
           { role: "system", content: params.system },
           { role: "user", content: params.prompt, images: params.images },

@@ -61,7 +61,7 @@ export class OllamaVisionLabeler implements VisionLabeler {
   constructor(opts: OllamaVisionLabelerOptions = {}) {
     this.config = { ...DEFAULT_AI_CONFIG, ...opts.config };
     this.now = opts.now ?? (() => new Date());
-    this.client = opts.client ?? new OllamaClient({ host: this.config.ollamaHost, fetchImpl: opts.fetchImpl, timeoutMs: this.config.requestTimeoutMs });
+    this.client = opts.client ?? new OllamaClient({ host: this.config.ollamaHost, fetchImpl: opts.fetchImpl, timeoutMs: this.config.requestTimeoutMs, maxConcurrent: this.config.maxConcurrentCalls });
   }
 
   /** Always true: there is no key to check. `checkOllama` answers whether a call can succeed. */
@@ -89,6 +89,7 @@ export class OllamaVisionLabeler implements VisionLabeler {
       numCtx: estimateNumCtx({ images: input.frames.length, textChars: prompt.text.length + contextText.length, numPredict: this.config.maxOutputTokens, maxNumCtx: this.config.maxNumCtx }),
       think,
       keepAlive: this.config.keepAlive,
+      numThread: this.config.numThread,
     });
     const completedAt = this.now();
 

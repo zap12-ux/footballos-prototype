@@ -50,7 +50,7 @@ export class OllamaPageLabeler implements PageLabeler {
   constructor(opts: OllamaPageLabelerOptions = {}) {
     this.config = { ...DEFAULT_AI_CONFIG, ...opts.config };
     this.now = opts.now ?? (() => new Date());
-    this.client = opts.client ?? new OllamaClient({ host: this.config.ollamaHost, fetchImpl: opts.fetchImpl, timeoutMs: this.config.requestTimeoutMs });
+    this.client = opts.client ?? new OllamaClient({ host: this.config.ollamaHost, fetchImpl: opts.fetchImpl, timeoutMs: this.config.requestTimeoutMs, maxConcurrent: this.config.maxConcurrentCalls });
   }
 
   isAvailable(): boolean {
@@ -79,6 +79,7 @@ export class OllamaPageLabeler implements PageLabeler {
       numCtx: estimateNumCtx({ images: 1, textChars: prompt.text.length + contextText.length, numPredict: this.config.maxOutputTokens, maxNumCtx: this.config.maxNumCtx }),
       think,
       keepAlive: this.config.keepAlive,
+      numThread: this.config.numThread,
     });
     const completedAt = this.now();
 

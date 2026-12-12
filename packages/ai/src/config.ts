@@ -19,6 +19,10 @@ export interface AiConfig {
   maxNumCtx: number;
   /** How long Ollama keeps the model loaded between calls (`keep_alive`), e.g. `10m`. */
   keepAlive: string;
+  /** Most chat calls in flight per Ollama host at once (`FOOTBALLOS_AI_MAX_CONCURRENT`); extra calls queue. 1 keeps CPU concentrated on one inference. */
+  maxConcurrentCalls: number;
+  /** CPU threads per call (`options.num_thread`, `FOOTBALLOS_AI_NUM_THREAD`); omitted lets Ollama choose. */
+  numThread?: number;
 }
 
 export const DEFAULT_OLLAMA_HOST = "http://127.0.0.1:11434";
@@ -35,6 +39,7 @@ export const DEFAULT_AI_CONFIG: Readonly<AiConfig> = Object.freeze({
   requestTimeoutMs: 300_000,
   maxNumCtx: 32_768,
   keepAlive: "10m",
+  maxConcurrentCalls: 1,
 });
 
 function numberEnv(name: string, fallback: number, env: NodeJS.ProcessEnv): number {
@@ -67,6 +72,7 @@ export function normalizeOllamaHost(raw: string | undefined): string {
 
 /** Build the config from `process.env` (or an injected env) on top of the defaults. */
 export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
+  const numThread = numberEnv("FOOTBALLOS_AI_NUM_THREAD", 0, env);
   const keepAlive = env.FOOTBALLOS_AI_KEEP_ALIVE?.trim() || DEFAULT_AI_CONFIG.keepAlive;
   return {
     ollamaHost: normalizeOllamaHost(env.OLLAMA_HOST),
@@ -77,5 +83,7 @@ export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
     requestTimeoutMs: numberEnv("FOOTBALLOS_AI_REQUEST_TIMEOUT_MS", DEFAULT_AI_CONFIG.requestTimeoutMs, env),
     maxNumCtx: numberEnv("FOOTBALLOS_AI_MAX_NUM_CTX", DEFAULT_AI_CONFIG.maxNumCtx, env),
     keepAlive,
+    maxConcurrentCalls: Math.max(1, Math.floor(numberEnv("FOOTBALLOS_AI_MAX_CONCURRENT", DEFAULT_AI_CONFIG.maxConcurrentCalls, env))),
+    ...(numThread > 0 ? { numThread: Math.floor(numThread) } : {}),
   };
 }

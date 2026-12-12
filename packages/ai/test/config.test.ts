@@ -21,11 +21,19 @@ describe("config", () => {
       FOOTBALLOS_AI_REQUEST_TIMEOUT_MS: "60000",
       FOOTBALLOS_AI_KEEP_ALIVE: "1h",
     });
-    expect(c).toEqual({ ollamaHost: "http://gpu-box.local:11434", model: "qwen3-vl:8b", maxOutputTokens: 2048, maxFramesPerSegment: 8, maxSegmentsPerJob: 50, requestTimeoutMs: 60000, maxNumCtx: 32_768, keepAlive: "1h" });
+    expect(c).toEqual({ ollamaHost: "http://gpu-box.local:11434", model: "qwen3-vl:8b", maxOutputTokens: 2048, maxFramesPerSegment: 8, maxSegmentsPerJob: 50, requestTimeoutMs: 60000, maxNumCtx: 32_768, keepAlive: "1h", maxConcurrentCalls: 1 });
     expect(() => loadAiConfig({ FOOTBALLOS_AI_MAX_OUTPUT_TOKENS: "-1" })).toThrow(/FOOTBALLOS_AI_MAX_OUTPUT_TOKENS/);
     expect(() => loadAiConfig({ FOOTBALLOS_AI_REQUEST_TIMEOUT_MS: "soon" })).toThrow();
     expect(() => loadAiConfig({ OLLAMA_HOST: "ftp://nope" })).toThrow(/http or https/);
     expect(() => loadAiConfig({ OLLAMA_HOST: "http://[bad" })).toThrow(/not a valid URL/);
+  });
+
+  it("reads the Ollama limits (concurrency, threads)", () => {
+    expect(loadAiConfig({ FOOTBALLOS_AI_MAX_CONCURRENT: "0" }).maxConcurrentCalls).toBe(1);
+    const c = loadAiConfig({ FOOTBALLOS_AI_MAX_CONCURRENT: "2", FOOTBALLOS_AI_NUM_THREAD: "3" });
+    expect(c.maxConcurrentCalls).toBe(2);
+    expect(c.numThread).toBe(3);
+    expect(loadAiConfig({}).numThread).toBeUndefined();
   });
 
   it("normalizes OLLAMA_HOST like the Ollama CLI", () => {
