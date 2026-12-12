@@ -62,6 +62,8 @@ export function FootageQualityNotes({ asset }: { asset: MediaAsset }) {
 export function AssetPage() {
   const { assetId = '' } = useParams();
   const [params] = useSearchParams();
+  const requestedParam = params.get('t');
+  const requestedSec = requestedParam !== null && requestedParam !== '' && Number.isFinite(Number(requestedParam)) ? Number(requestedParam) : null;
   const api = useApi();
   const ws = useWorkspace();
   const me = useMe();
@@ -326,7 +328,16 @@ export function AssetPage() {
               ) : null}
               {a.status === 'deleted' ? (
                 <p className="callout" role="note" data-testid="deleted-notice">
-                  <strong>This film was deleted.</strong> The video can no longer be played. Its plays, labels and any plan notes that cite it stay on record.
+                  {requestedSec !== null ? (
+                    <>
+                      <strong>This film was deleted;</strong> the cited snap at {formatSeconds(requestedSec)} is no longer available.{' '}
+                    </>
+                  ) : (
+                    <>
+                      <strong>This film was deleted.</strong>{' '}
+                    </>
+                  )}
+                  The video can no longer be played. Its plays, labels and any plan notes that cite it stay on record.
                 </p>
               ) : null}
               <FootageQualityNotes asset={a} />

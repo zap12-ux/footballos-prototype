@@ -11,6 +11,9 @@ export function evidenceHref(href: (path: string) => string, evidence: Pick<Evid
   return `${base}${base.includes('?') ? '&' : '?'}t=${evidence.atSec}`;
 }
 
+/** Suffix shown in place of a link when the cited film was deleted. */
+export const DELETED_FILM_SUFFIX = '(film deleted)';
+
 /** "play 33" for an id that ends in a number, otherwise a short id, so an excluded segment is nameable. */
 function segmentName(id: string): string {
   const m = /-(\d+)$/.exec(id);
@@ -22,7 +25,7 @@ function segmentName(id: string): string {
  * link (OC-06): a card never looks backed when it is not. Contrary examples stay under
  * "Against" and never stand in for support.
  */
-function EvidenceList({ label, items, href, emptyText }: { label: string; items: EvidenceRef[]; href: (path: string) => string; emptyText?: string }) {
+function EvidenceList({ label, items, href, emptyText, deletedAssetIds }: { label: string; items: EvidenceRef[]; href: (path: string) => string; emptyText?: string; deletedAssetIds?: ReadonlySet<string> }) {
   if (!items.length) {
     if (!emptyText) return null;
     return (
@@ -40,9 +43,15 @@ function EvidenceList({ label, items, href, emptyText }: { label: string; items:
       {items.map((e, i) => (
         <span key={`${e.assetId}-${e.atSec}-${i}`}>
           {i > 0 ? ' · ' : ''}
-          <Link to={evidenceHref(href, e)} title="Open the film at this moment">
-            {formatSeconds(e.atSec)}
-          </Link>
+          {deletedAssetIds?.has(e.assetId) ? (
+            <span data-testid="deleted-evidence">
+              {formatSeconds(e.atSec)} {DELETED_FILM_SUFFIX}
+            </span>
+          ) : (
+            <Link to={evidenceHref(href, e)} title="Open the film at this moment">
+              {formatSeconds(e.atSec)}
+            </Link>
+          )}
           {e.note ? ` ${e.note}` : ''}
         </span>
       ))}
@@ -60,7 +69,7 @@ export function reviewMixNote(f: Pick<ScoutingFinding, 'reviewBasis' | 'reviewed
   return null;
 }
 
-export function FindingCard({ finding, href }: { finding: ScoutingFinding; href: (path: string) => string }) {
+export function FindingCard({ finding, href, deletedAssetIds }: { finding: ScoutingFinding; href: (path: string) => string; deletedAssetIds?: ReadonlySet<string> }) {
   const excluded = Object.entries(finding.excludedReason);
   const reviewNote = reviewMixNote(finding);
   return (
@@ -89,8 +98,8 @@ export function FindingCard({ finding, href }: { finding: ScoutingFinding; href:
           Left out ({excluded.length}): {excluded.map(([id, why]) => `${segmentName(id)} (${why})`).join('; ')}.
         </p>
       ) : null}
-      <EvidenceList label="Evidence" items={finding.supportingEvidence} href={href} emptyText="No supporting play on file" />
-      <EvidenceList label="Against" items={finding.contraryEvidence} href={href} />
+      <EvidenceList label="Evidence" items={finding.supportingEvidence} href={href} emptyText="No supporting play on file" deletedAssetIds={deletedAssetIds} />
+      <EvidenceList label="Against" items={finding.contraryEvidence} href={href} deletedAssetIds={deletedAssetIds} />
       <p className="small muted">
         Computed {formatDate(finding.computedAt)} from {finding.gameIds.length} game{finding.gameIds.length === 1 ? '' : 's'} of film · {finding.computeVersion}
       </p>
@@ -116,6 +125,13 @@ export function ScoutingPage() {
     if (!ws.team || !opponentId) return null;
     return api.scouting.report(ws.team.id, opponentId, { unit: ws.unit, reviewBasis });
   }, [api, ws.team?.id, opponentId, ws.unit, reviewBasis]);
+  // Asset status is not part of the report, so read it from the game film lists; a failed read keeps the plain links.
+  const deleted = useResource(async () => {
+    const games = report.data?.games ?? [];
+    const lists = await Promise.all(games.map((g) => api.media.assets(g.gameId).catch(() => [])));
+    return new Set(lists.flat().filter((a) => a.status === 'deleted').map((a) => a.id));
+  }, [api, report.data]);
+  const deletedAssetIds = deleted.data ?? undefined;
   const snapshots = useResource(async () => (ws.team && opponentId ? api.scouting.snapshots(ws.team.id, opponentId) : []), [api, ws.team?.id, opponentId]);
 
   const save = useAction(async () => {
@@ -191,7 +207,13 @@ export function ScoutingPage() {
                             : g.assetIds.map((a, i) => (
                                 <span key={a}>
                                   {i > 0 ? ', ' : ''}
-                                  <Link to={ws.href(`/app/film/${a}`)}>film {i + 1}</Link>
+                                  {deletedAssetIds?.has(a) ? (
+                                    <span data-testid="deleted-evidence">
+                                      film {i + 1} {DELETED_FILM_SUFFIX}
+                                    </span>
+                                  ) : (
+                                    <Link to={ws.href(`/app/film/${a}`)}>film {i + 1}</Link>
+                                  )}
                                 </span>
                               ))}
                         </li>
@@ -229,7 +251,7 @@ export function ScoutingPage() {
                       </h2>
                       <div className="finding-grid">
                         {firm.map((f) => (
-                          <FindingCard key={f.id} finding={f} href={ws.href} />
+                          <FindingCard key={f.id} finding={f} href={ws.href} deletedAssetIds={deletedAssetIds} />
                         ))}
                       </div>
                     </section>
@@ -241,7 +263,7 @@ export function ScoutingPage() {
                       ) : (
                         <div className="finding-grid">
                           {uncertain.map((f) => (
-                            <FindingCard key={f.id} finding={f} href={ws.href} />
+                            <FindingCard key={f.id} finding={f} href={ws.href} deletedAssetIds={deletedAssetIds} />
                           ))}
                         </div>
                       )}
