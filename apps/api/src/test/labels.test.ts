@@ -4,7 +4,8 @@ import type { InferLabelsResult } from '@footballos/ai';
 import type { Job } from '@footballos/media';
 import { call, makeTestApp, seedTeamWithStaff, type TestApp } from './helpers.js';
 import { FIXTURE_CLIPS, seedGame, uploadFile } from './media-helpers.js';
-import { mediaAssets } from '../db/schema.js';
+import { mediaAssets, processingJobs } from '../db/schema.js';
+import { toRow } from '../jobs/sqlite-store.js';
 
 /** Nothing listens on port 1; connection refused is immediate. */
 const UNREACHABLE_OLLAMA = 'http://127.0.0.1:59999';
@@ -28,9 +29,11 @@ const inferred = (key: string, value: string | null, abstained = false) => ({
 function persistInference(result: InferLabelsResult): string {
   const job: Job = {
     id: crypto.randomUUID(), teamId: alpha.team.id, assetId, kind: 'infer_labels', status: 'succeeded', progress: { done: 1, total: 1, message: 'done' }, attempt: 1, maxAttempts: 3,
-    leaseExpiresAt: null, workerId: 'test', idempotencyKey: 'x', configVersion: 'test', error: null, requestedBy: alpha.oc.user.id, createdAt: t.clock.now.toISOString(),
+    leaseExpiresAt: null, workerId: 'test', idempotencyKey: crypto.randomUUID(), configVersion: 'test', error: null, requestedBy: alpha.oc.user.id, createdAt: t.clock.now.toISOString(),
     startedAt: null, finishedAt: null, canceledAt: null, input: null, result, notBeforeAt: null, cancelRequestedAt: null,
   };
+  // the runner writes the job row before its result is applied; skipped-plays reads job rows
+  t.ctx.db.insert(processingJobs).values(toRow(job)).run();
   t.ctx.db.transaction((tx) => t.ctx.jobStore.hooks.onSucceeded!(job, result, tx));
   return job.id;
 }
