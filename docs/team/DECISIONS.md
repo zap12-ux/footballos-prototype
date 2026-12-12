@@ -313,3 +313,31 @@ a re-run keeps every page id.
 anything that cited one. Decided and edited proposals cite `{documentId, pageNumber}`, so they already kept their page.
 **Consequences.** Rapid repeat clicks get a plain "wait before running it again" message. Existing pages keep their old
 random ids until the document is next re-extracted, which is when they move to the derived ids.
+
+## D-023 · 2026-12-05 · The QC scan runs in CI as an advisory job
+**Decision.** `.github/workflows/ci.yml` has a `qc` job that builds the web bundle, then runs `npm run qc -- scan`
+and `npm run qc -- gate --quiet`. The job has `continue-on-error: true`, so it never blocks a merge. `--quiet` is a
+count-only gate mode. The ledger stays on the runner and is not uploaded.
+**Why.** The repository is public, so CI logs must not list unfixed findings. Advisory first shows the gate's counts
+before the team decides whether to enforce it.
+**Consequences.** A failing gate shows as a warning, not a red build. Making it blocking means removing
+`continue-on-error`, which would be a later decision.
+
+## D-024 · 2026-12-05 · Vitest upgraded from 2.1 to 4.1.12
+**Decision.** Every workspace that tests with vitest moved to 4.1.12.
+**Why.** The QC dependency scan found two high-severity advisories in the 2.1 line (QC-0012, QC-0015), both
+dev-only. The upgrade clears them.
+**Consequences.** The lockfile shrank by about 1,200 lines. Local test config written for vitest 2 may need review.
+
+## D-025 · 2026-12-05 · Coding agents run from a local kanban board, without permission prompts, in isolated worktrees
+**Decision.** Backlog items can be worked in parallel by Claude Code agents launched from a local kanban board. Each
+task gets its own isolated, temporary git worktree and a `vk/*` branch cut from `integration`. The agents started
+with approvals required, but the approval prompts expired and the first commands were denied. The owner then switched
+the board agents to run without permission prompts. The safeguards are the isolated worktrees, no push rights for the
+agents, and owner review of every branch before anything merges. The existing rules still apply: Ollama only, no demo
+modes, no real names or emails, anonymized fixtures only. This sits beside D-001 (lead plus subagents in `wt/*`
+worktrees) and does not replace it.
+**Why.** Independent items can proceed at once without sharing a working tree, and expiring prompts stalled the agents.
+**Consequences.** Nothing a board agent does is gated by a prompt, so the owner's branch review is the only check
+before merge. Branches may touch the same files, so the owner resolves any merge conflicts. The board is local and
+is not part of the repository. `docs/AI_USE_DISCLOSURE.md` states this use.
