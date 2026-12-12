@@ -245,7 +245,7 @@ describe('§15.3 recommendations and §15.4 unit plans', () => {
     expect((await call(t, 'POST', api(`/plan-versions/${draft.body.version.id}/share`), {}, dc.cookie)).status).toBe(409);
     expect((await call(t, 'POST', api(`/plan-versions/${approvedId}/share`), { expiresInHours: 100 }, dc.cookie)).status).toBe(400);
     expect((await call(t, 'POST', api(`/plan-versions/${approvedId}/share`), {}, other.hc.cookie)).status).toBe(404);
-    const share = await call(t, 'POST', api(`/plan-versions/${approvedId}/share`), { expiresInHours: 48 }, f.vw.cookie);
+    const share = await call(t, 'POST', api(`/plan-versions/${approvedId}/share`), { expiresInHours: 48 }, dc.cookie);
     expect([share.status, share.body]).toEqual([201, expect.anything()]);
     expect(share.body.token).toMatch(/^[A-Za-z0-9_-]{40,}$/);
     expect(share.body.url).toBe(`http://localhost:5173/shared/${share.body.token}`);
@@ -289,7 +289,7 @@ describe('§15.3 recommendations and §15.4 unit plans', () => {
     expect(parsed.getTitle()).toContain('Defense game plan');
 
     // A default link lasts exactly 72 h (the cap).
-    const share2 = await call(t, 'POST', api(`/plan-versions/${approvedId}/share`), {}, f.an.cookie);
+    const share2 = await call(t, 'POST', api(`/plan-versions/${approvedId}/share`), {}, dc.cookie);
     expect(share2.status).toBe(201);
     expect(new Date(share2.body.link.expiresAt).getTime() - t.clock.now.getTime()).toBe(72 * 3_600_000);
     // Expiry: the 48 h link is gone after 49 h, the 72 h link still works. (Sessions idle out at 12 h, so staff sign in again.)
@@ -299,11 +299,11 @@ describe('§15.3 recommendations and §15.4 unit plans', () => {
     expect(((await expired.json()) as any).error).toMatchObject({ code: 'gone', details: { reason: 'expired' } });
     expect((await t.app.request(api(`/plan-versions/${approvedId}/export.pdf?token=${share.body.token}`))).status).toBe(410);
     expect((await t.app.request(api(`/shared/${share2.body.token}`))).status).toBe(200);
-    for (const who of [f.hc, f.oc, f.pc, f.an, f.vw, other.hc]) who.cookie = await signIn(t, who.user.email, who.totpSecret);
+    for (const who of [f.hc, f.oc, f.pc, f.an, f.vw, dc, other.hc]) who.cookie = await signIn(t, who.user.email, who.totpSecret);
     // Revoke: not the creator and not head coach → 403; creator → 204; then 410 revoked; head coach lists all links.
     expect((await call(t, 'DELETE', api(`/share-links/${share2.body.link.id}`), undefined, f.pc.cookie)).status).toBe(403);
     expect((await call(t, 'DELETE', api(`/share-links/${share2.body.link.id}`), undefined, other.hc.cookie)).status).toBe(404);
-    expect((await call(t, 'DELETE', api(`/share-links/${share2.body.link.id}`), undefined, f.an.cookie)).status).toBe(204);
+    expect((await call(t, 'DELETE', api(`/share-links/${share2.body.link.id}`), undefined, dc.cookie)).status).toBe(204);
     const revoked = await t.app.request(api(`/shared/${share2.body.token}`));
     expect(revoked.status).toBe(410);
     expect(((await revoked.json()) as any).error.details.reason).toBe('revoked');
@@ -312,6 +312,17 @@ describe('§15.3 recommendations and §15.4 unit plans', () => {
     expect(all.body.items).toHaveLength(2);
     expect(listAuditByActions(t.ctx, f.team.id, ['plan.shared']).length).toBe(2);
     expect(listAuditByActions(t.ctx, f.team.id, ['plan.share_revoked']).length).toBe(1);
+  });
+
+  it('share link creation is limited to the head coach and the unit coordinator', async () => {
+    for (const who of [f.hc, f.oc, f.pc, dc]) who.cookie = await signIn(t, who.user.email, who.totpSecret);
+    const url = api(`/plan-versions/${approvedId}/share`);
+    const pcRes = await call(t, 'POST', url, {}, f.pc.cookie);
+    expect(pcRes.status).toBe(403);
+    expect(pcRes.body.error.message).toBe('Only the head coach or the unit coordinator shares a plan');
+    expect((await call(t, 'POST', url, {}, f.oc.cookie)).status).toBe(403); // coordinator of another unit (offense)
+    expect((await call(t, 'POST', url, {}, dc.cookie)).status).toBe(201); // coordinator of this unit
+    expect((await call(t, 'POST', url, {}, f.hc.cookie)).status).toBe(201);
   });
 
   it('every new route answers 404 across teams', async () => {

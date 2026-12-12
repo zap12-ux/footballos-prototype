@@ -62,7 +62,7 @@ Rules (enforced server-side on every route, including media byte ranges and expo
 | Approve a unit plan | `coordinator` of that unit; `head_coach` (recorded as `override: true` with a required `overrideReason`, iteration 1 / D-014) |
 | Approve playbook extraction / roster edits | `head_coach`, `coordinator` of the unit |
 | Manage staff, invites, retention, settings | `head_coach` |
-| Share link creation | anyone who can view the shared record; links are team-scoped and expire |
+| Share link creation | plan versions: `head_coach` or the `coordinator` of the plan's unit (same rule as approval); links are team-scoped and expire |
 
 Every approval, override, share, deletion, invite and role change writes `AuditEvent
 { id, teamId, actorUserId, action, targetType, targetId, at, details }`. Audit rows are
