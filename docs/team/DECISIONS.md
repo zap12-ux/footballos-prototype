@@ -270,7 +270,9 @@ present; at most 12 pages and 90 seconds.
 keeps one validation path ("preview first, nothing is saved until apply") and needs no schema change. As in D-017,
 an in-repo reader was chosen over a package so `package.json` and the lockfile stay untouched during the patch stack.
 **Consequences.** PDF reading is heuristic because layouts vary: the response always carries a "check every row"
-warning, and apply stays blocked while any row has an error. Scanned PDFs depend on OCR and are less accurate.
+warning, and apply stays blocked while any row has an error. *Amended (backlog 24, 2026-12-05):* schedule import no longer
+OCRs scanned PDFs. Tested on an image-only scan, OCR recovered 2 of 11 rows with garbled names, a silent partial success;
+a PDF with no text layer is now refused with a message to export Excel or CSV. Playbook intake still uses OCR.
 Excel formulas are not evaluated, merged cells are not expanded, and only one sheet is read. Old `.xls` and Apple
 Numbers files are not supported. The uploaded file is not kept; only the converted rows are stored, as with CSV.
 Evidence: tests that build a real `.xlsx` and a real PDF from invented team names, and call the route as different

@@ -1,0 +1,19 @@
+{
+  "title": "Riverbend Ridge Hawks Varsity Football 2026",
+  "subtitle": "Fictional team. All times local. Home games at Hawk Field.",
+  "timezone": "America/New_York",
+  "seasonStartsOn": "2026-08-01",
+  "rows": [
+    { "week": null, "kind": "scrimmage", "opponent": "Pine Ridge Wolves", "location": "away", "date": "2026-08-21", "time": "19:00", "notes": "" },
+    { "week": 1, "kind": "regular", "opponent": "Cedar Falls Lions", "location": "home", "date": "2026-09-04", "time": "19:00", "notes": "" },
+    { "week": 2, "kind": "regular", "opponent": "Marlow Creek Pioneers", "location": "away", "date": "2026-09-11", "time": "19:00", "notes": "" },
+    { "week": 3, "kind": "regular", "opponent": "Stonebridge Rams", "location": "home", "date": "2026-09-18", "time": "19:30", "notes": "" },
+    { "week": 4, "kind": "bye", "opponent": null, "location": null, "date": "2026-09-25", "time": null, "notes": "" },
+    { "week": 5, "kind": "regular", "opponent": "Harbor Point Mariners", "location": "away", "date": "2026-10-02", "time": "19:00", "notes": "" },
+    { "week": 6, "kind": "regular", "opponent": "Oak Valley Timberwolves", "location": "home", "date": "2026-10-09", "time": "12:00", "notes": "", "timeAsText": true },
+    { "week": 7, "kind": "regular", "opponent": "Lakeview Falcons", "location": "home", "date": "2026-10-16", "time": "19:00", "notes": "" },
+    { "week": 8, "kind": "regular", "opponent": "Ironwood Bears", "location": "away", "date": "2026-10-23", "time": "19:00", "notes": "" },
+    { "week": 9, "kind": "regular", "opponent": "Eastgate Titans", "location": "home", "date": "2026-10-30", "time": "19:00", "notes": "" },
+    { "week": 10, "kind": "regular", "opponent": "Summit Ridge Eagles", "location": "away", "date": "2026-11-06", "time": "10:30", "notes": "" }
+  ]
+}
