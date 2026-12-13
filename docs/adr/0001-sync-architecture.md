@@ -37,10 +37,10 @@ Not measured: a real sync client (Dropbox/iCloud/Drive/SMB), conflicted-copy fil
 **Option A for the R0 collaboration claim, scoped to labels, comments and annotations; keep B's server for AI jobs and media until a real sync client is tested.** On the measured evidence the event-log/index design converges under reordering, duplication and late files at 10k events in under half a second, with no server needed for the data model. It does not yet support the product claim "no accounts / uploads nothing", because no real folder-sync service, video handling or identity setup was tested.
 
 What would change this:
-- A real sync client produces conflicted copies, partial files or delays that the tests did not model (move toward C or B).
+- **Open risk, untested: no real sync client was tested.** Everything above is simulated on one machine. A real folder-sync service (iCloud, Dropbox, Drive, SMB) with two devices may deliver conflicted copies, partial files or long delays that the tests did not model; if it does, move toward C or B. This must be tested before any "no accounts / shared folder" claim is carried into the product.
 - Staff cannot reliably share one folder across tablets (schools, school-managed devices); then B.
 - Rebuild time matters at real scale: ~51 us/event measured, so 1M events would be ~51 s extrapolated (not measured); persist the index and ingest incrementally (0.4-0.5 ms/event measured).
 - Need for audit, per-role permissions or revocation: logs in a shared folder cannot enforce them; B or C.
 
 ## Next steps (not done here)
-Test with one real sync service and two real devices; add the manifest from finding 1; propose the schema to `packages/contracts` through its owner.
+Test with one real sync service and two real devices (not done; a two-Mac iCloud test was planned and cancelled by the owner); add the manifest from finding 1; propose the schema to `packages/contracts` through its owner.
