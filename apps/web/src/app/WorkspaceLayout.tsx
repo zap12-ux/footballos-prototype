@@ -7,8 +7,10 @@ import { WorkspaceProvider, useWorkspace } from '../workspace/WorkspaceContext';
 import { workspaceStore } from '../workspace/store';
 import { describeDrafts, draftStore } from '../workspace/drafts';
 import { FocusOnNavigate } from './FocusOnNavigate';
+import { Wordmark } from '../components/shell/Route';
+import { applyTheme, readTheme, type Theme } from './theme';
 
-export const WORKSPACE_NAV: { to: string; label: string; end?: boolean }[] = [
+export const WORKSPACE_NAV: { to: string; label: string; end?: boolean; soon?: boolean }[] = [
   { to: '/app', label: 'Dashboard', end: true },
   { to: '/app/schedule', label: 'Schedule' },
   { to: '/app/film', label: 'Our Team Film' },
@@ -17,6 +19,11 @@ export const WORKSPACE_NAV: { to: string; label: string; end?: boolean }[] = [
   { to: '/app/playbook', label: 'Playbook' },
   { to: '/app/personnel', label: 'Personnel' },
   { to: '/app/staff', label: 'Staff' },
+  { to: '/app/collaboration', label: 'Collaboration', soon: true },
+  { to: '/app/annotation', label: 'Drawing', soon: true },
+  { to: '/app/film-room', label: 'Film-room mode', soon: true },
+  { to: '/app/notifications', label: 'Notifications', soon: true },
+  { to: '/app/setup', label: 'First-run setup', soon: true },
   { to: '/app/settings', label: 'Settings' },
 ];
 
@@ -98,6 +105,8 @@ function Shell() {
   const narrow = useIsNarrow();
   const [menuOpen, setMenuOpen] = useState(false);
   const navId = useId();
+  const [theme, setTheme] = useState<Theme>(readTheme);
+  useEffect(() => applyTheme(theme), [theme]);
 
   // Escape closes the open collapsed menu and returns focus to its toggle.
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -136,6 +145,7 @@ function Shell() {
           <li key={item.to}>
             <NavLink to={ws.href(item.to)} end={item.end} className={({ isActive }) => (isActive ? 'active' : undefined)}>
               {item.label}
+              {item.soon ? <span className="soon-tag"> ◔ Soon</span> : null}
             </NavLink>
           </li>
         ))}
@@ -161,10 +171,11 @@ function Shell() {
               {menuOpen ? 'Close menu' : 'Menu'}
             </button>
           ) : null}
-          <span className="wordmark">
-            Football<span>OS</span>
-          </span>
+          <Wordmark />
           {ws.team ? <EnvironmentLabel kind={ws.team.environmentKind} detail={ws.team.environmentKind === 'demo' ? 'Fictional records for demonstration' : undefined} /> : null}
+          <button type="button" className="link small theme-toggle" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} aria-pressed={theme === 'light'}>
+            {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+          </button>
           <span className="ws-user" data-testid="signed-in-as">
             {me.user.displayName}
             {membership ? <span className="muted"> · {membership.title}</span> : null}

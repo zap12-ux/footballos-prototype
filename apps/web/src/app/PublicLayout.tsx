@@ -1,3 +1,4 @@
+import { Wordmark } from '../components/shell/Route';
 import { Link, Outlet } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 
@@ -10,8 +11,8 @@ export function PublicLayout() {
         Skip to content
       </a>
       <header className="public-header">
-        <Link to="/" className="wordmark" aria-label="FootballOS home">
-          Football<span>OS</span>
+        <Link to="/" aria-label="FootballOS home" className="wordmark-link">
+          <Wordmark />
         </Link>
         <nav aria-label="Primary" className="public-nav">
           {state.status === 'authenticated' ? (

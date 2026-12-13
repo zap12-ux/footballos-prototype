@@ -28,7 +28,7 @@ describe('accessibility (axe-core)', () => {
 
   it('landing page has no axe violations and a skip link', async () => {
     const { container } = renderApp('/');
-    await screen.findByRole('heading', { level: 1, name: /Game film to game plan/i });
+    await screen.findByRole('heading', { level: 1, name: /Film in\. Game plan out/i });
     expect(screen.getByRole('link', { name: /Skip to content/ })).toHaveAttribute('href', '#main');
     await expectAxeClean(container);
   }, 60000);

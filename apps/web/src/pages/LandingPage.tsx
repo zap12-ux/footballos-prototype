@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { FocusOnNavigate } from '../app/FocusOnNavigate';
+import { RouteLine } from '../components/shell/Route';
 import { Montage, useMontageManifest } from '../components/shell/Montage';
 
 const STEPS = [
@@ -25,11 +26,10 @@ export function LandingPage() {
       <section className="pub-hero" aria-labelledby="hero-heading">
         <div className="pub-hero-copy">
           <p className="eyebrow">For one football staff</p>
-          <h1 id="hero-heading">Game film to game plan, with the coach in charge.</h1>
+          <h1 id="hero-heading">Film in. Game plan out.</h1>
           <p className="lede">
-            FootballOS is a private workspace where a coaching staff turns game film into reviewed scouting, weekly unit plans
-            and a shared playbook. Software proposes play cuts and labels with its evidence attached; coaches correct, approve
-            and own every decision.
+            FootballOS tags every play, finds the opponent&rsquo;s habits and drafts your week, so your staff walks into Friday
+            ready. Software proposes play cuts and labels with its evidence attached; coaches correct, approve and own every decision.
           </p>
           <div className="btn-row">
             <Link to="/sign-in" className="btn primary large">
@@ -42,6 +42,7 @@ export function LandingPage() {
         </div>
         <Montage manifest={manifest} />
       </section>
+      <div className="pub-route"><RouteLine /></div>
 
       <section className="pub-section" aria-labelledby="how-heading">
         <h2 id="how-heading">How a game week runs</h2>

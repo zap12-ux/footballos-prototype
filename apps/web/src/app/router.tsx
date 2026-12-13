@@ -17,6 +17,8 @@ import { PersonnelPage } from '../pages/PersonnelPage';
 import { StaffPage } from '../pages/StaffPage';
 import { SharedPlanPage } from '../pages/SharedPlanPage';
 import { SettingsPage } from '../pages/SettingsPage';
+import { UnderConstructionPage } from '../pages/UnderConstructionPage';
+import { FEATURES } from './features';
 
 /**
  * Global routing (owned by Frontend, DECISIONS D-006). Paths, not hashes: refresh-safe,
@@ -50,6 +52,8 @@ export const routes: RouteObject[] = [
           { path: 'personnel', element: <PersonnelPage /> },
           { path: 'staff', element: <StaffPage /> },
           { path: 'settings', element: <SettingsPage /> },
+          // Designed but not built: render the under-construction page until `status` is 'available'.
+          ...FEATURES.map((f) => ({ path: f.path, element: <UnderConstructionPage id={f.id} /> })),
         ],
       },
     ],

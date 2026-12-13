@@ -11,23 +11,23 @@
   color-scheme: dark;
 
   /* ---- surfaces, darkest to lightest ---- */
-  --surface-0: #090d12;              /* page */
-  --surface-1: #0f151d;              /* panel */
-  --surface-2: #151d27;              /* inset / alt panel */
-  --surface-3: #1b2531;              /* hover */
-  --surface-overlay: rgba(9, 13, 18, 0.9);
+  --surface-0: #040c1a;              /* page */
+  --surface-1: #071528;              /* panel */
+  --surface-2: #0b1f3a;              /* inset / alt panel */
+  --surface-3: #12294a;              /* hover */
+  --surface-overlay: rgba(4, 12, 26, 0.9);
 
   /* ---- lines ---- */
-  --line: #233040;
-  --line-strong: #34455a;
-  --line-soft: #1b2531;
+  --line: #223b5e;
+  --line-strong: #3a5a86;
+  --line-soft: #1a3052;
 
   /* ---- ink ---- */
-  --ink: #e3e9f0;
+  --ink: #f4f7fb;
   --ink-strong: #ffffff;
-  --ink-soft: #aab6c4;
-  --ink-faint: #7c8896;
-  --ink-on-accent: #0b0e13;          /* text on gold / light surfaces */
+  --ink-soft: #a9b8d0;
+  --ink-faint: #8aa0c0;
+  --ink-on-accent: #040c1a;          /* text on gold / light surfaces */
 
   /* ---- navy: primary role on a dark base ---- */
   --navy: #1e3d66;
@@ -39,25 +39,25 @@
   --navy-text: #8db6ee;
 
   /* ---- crimson: selective emphasis (errors, below-standard, destructive) ---- */
-  --crimson: #e45a68;
-  --crimson-bg: rgba(228, 90, 104, 0.12);
-  --crimson-line: #8f2a39;
-  --crimson-text: #f3c7cc;
+  --crimson: #f58c8c;
+  --crimson-bg: rgba(245, 140, 140, 0.12);
+  --crimson-line: #8f4a4a;
+  --crimson-text: #fad2d2;
 
   /* ---- gold: restrained accent and the "live" signal colour ---- */
-  --gold: #e2b457;
-  --gold-hover: #f0c66c;
-  --gold-bg: rgba(226, 180, 87, 0.10);
-  --gold-line: #a3813a;
-  --gold-text: #f0cf80;
+  --gold: #ff4d3a;
+  --gold-hover: #ff6a5a;
+  --gold-bg: rgba(255, 77, 58, 0.14);
+  --gold-line: #b8382b;
+  --gold-text: #ff7f70;
 
   /* ---- status (always paired with a word) ---- */
-  --ok: #5fb281;
-  --ok-bg: rgba(95, 178, 129, 0.12);
-  --ok-line: #2f6b47;
+  --ok: #5fd3a8;
+  --ok-bg: rgba(95, 211, 168, 0.14);
+  --ok-line: #2f7a62;
 
   /* ---- focus ---- */
-  --focus: #76b6ff;
+  --focus: #8db6ee;
   --focus-ring: 0 0 0 2px var(--surface-0), 0 0 0 4px var(--focus);
 
   /* ---- shape ---- */
@@ -67,10 +67,14 @@
   --radius-pill: 18px;
 
   /* ---- type ---- */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --text-2xs: 10.5px;
-  --text-xs: 11.5px;
+  --font-sans: 'DM Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'Sora Variable', 'DM Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --caution: #f2c94c;
+  --caution-bg: rgba(242, 201, 76, 0.14);
+  --caution-line: #9a7f2c;
+  --text-2xs: 12px;
+  --text-xs: 12px;
   --text-sm: 13px;
   --text-base: 15px;
   --text-md: 17px;
@@ -81,6 +85,8 @@
   --leading-tight: 1.25;
   --leading-body: 1.55;
   --tracking-caps: 0.08em;
+
+  /* ---- v2 additions: brand red is the accent, never the error colour (errors use --crimson, a softer rose) ---- */
 
   /* ---- spacing ---- */
   --space-1: 4px;
@@ -97,11 +103,30 @@
   --content-max: 1280px;
   --page-gutter: 16px;
   --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
-  --shadow-header: 0 1px 0 rgba(226, 180, 87, 0.35), 0 6px 18px rgba(0, 0, 0, 0.45);
+  --shadow-header: 0 1px 0 rgba(255, 77, 58, 0.35), 0 6px 18px rgba(0, 0, 0, 0.45);
 
   /* ---- motion ---- */
   --motion-fast: 120ms;
   --motion-base: 200ms;
+}
+
+
+/* ---- light theme (v2): same names, pale blue-gray ground, white panels ---- */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --surface-0: #e6eef5; --surface-1: #f4f8fb; --surface-2: #ffffff; --surface-3: #eef3f8;
+  --surface-overlay: rgba(230, 238, 245, 0.92);
+  --line: #c9d6e3; --line-strong: #9fb3c8; --line-soft: #d6e1eb;
+  --ink: #1b2a3a; --ink-strong: #0b1622; --ink-soft: #4a5b6d; --ink-faint: #5a6b7d; --ink-on-accent: #ffffff;
+  --navy: #dbe7f5; --navy-deep: #c9d9ee; --navy-hover: #cddff3; --navy-soft: rgba(30, 90, 170, 0.1);
+  --navy-line: #6f93c9; --navy-line-hover: #3f6ba8; --navy-text: #1f4f8f;
+  --crimson: #a83a3a; --crimson-bg: rgba(168, 58, 58, 0.08); --crimson-line: #c88a8a; --crimson-text: #7a2424;
+  --gold: #c62e1f; --gold-hover: #a82417; --gold-bg: rgba(198, 46, 31, 0.1); --gold-line: #d98b83; --gold-text: #b02416;
+  --ok: #1f8a70; --ok-bg: rgba(31, 138, 112, 0.1); --ok-line: #7fc0ae;
+  --caution: #8a6a00; --caution-bg: rgba(217, 164, 0, 0.14); --caution-line: #c9a13a;
+  --focus: #1f4f8f;
+  --shadow-panel: 0 1px 2px rgba(27, 42, 58, 0.08), 0 6px 18px rgba(27, 42, 58, 0.08);
+  --shadow-header: 0 1px 0 rgba(198, 46, 31, 0.35), 0 6px 18px rgba(27, 42, 58, 0.1);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -17,7 +17,7 @@ describe('routing: every route renders from a direct URL', () => {
 
   it('renders the public landing page at / with sign-in as the one action', async () => {
     renderApp('/');
-    expect(await screen.findByRole('heading', { level: 1, name: /Game film to game plan/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /Film in\. Game plan out/i })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /^Sign in$/i }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: /demo|prototype/i })).not.toBeInTheDocument();
     // Product site only: no course mention, no fabricated customers or metrics.
@@ -44,7 +44,19 @@ describe('routing: every route renders from a direct URL', () => {
     ['/app/personnel', /^Personnel$/],
     ['/app/staff', /^Staff$/],
     ['/app/settings', /^Settings$/],
+    // Designed but not built: the under-construction page stands in (see app/features.ts).
+    ['/app/collaboration', /^Staff collaboration$/],
+    ['/app/notifications', /^Notifications$/],
+    ['/app/annotation', /^Drawing and annotation$/],
+    ['/app/film-room', /^Film-room mode$/],
+    ['/app/setup', /^First-run setup$/],
   ];
+
+  it('shows the under-construction notice on unbuilt capabilities and links them from the nav as Soon', async () => {
+    renderApp('/app/collaboration', { signedInAs: HEAD });
+    expect(await screen.findByTestId('under-construction-collaboration')).toHaveTextContent(/Under construction/);
+    expect(screen.getAllByText(/Soon/).length).toBeGreaterThan(0);
+  });
 
   for (const [path, heading] of workspaceRoutes) {
     it(`renders ${path} for a signed-in coach`, async () => {
