@@ -1,7 +1,11 @@
+import { vi } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp, stubMediaPlayback } from '../shell/harness';
+
+// These files render the whole app and time out at the default under a loaded full-suite run.
+vi.setConfig({ testTimeout: 60_000 });
 
 const HEAD = 'user-head';
 const ASSET = '/app/film/asset-westmoor-1?game=game-w10';

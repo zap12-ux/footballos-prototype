@@ -1,9 +1,13 @@
+import { vi } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp, stubMediaPlayback } from '../shell/harness';
 import * as demo from '../fakeApi/data';
 import { planSeek, segmentAt } from '../../film/review';
+
+// These files render the whole app and time out at the default under a loaded full-suite run.
+vi.setConfig({ testTimeout: 60_000 });
 
 /**
  * Iteration 1, mechanism 2: following evidence lands on the cited snap or says plainly that

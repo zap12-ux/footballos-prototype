@@ -9,7 +9,7 @@ const PLANS = '/app/plans?unit=offense&game=game-w10';
 const HOUR = 3_600_000;
 
 function link(id: string, over: Partial<ShareLink> = {}): ShareLink {
-  return { id, teamId: 'team-hawks', targetType: 'plan_version', targetId: 'pv-off-1', tokenHash: `hash-${id}`, expiresAt: new Date(Date.now() + 24 * HOUR).toISOString(), createdBy: 'user-oc', revokedAt: null, label: null, ...over } as ShareLink;
+  return { id, teamId: 'team-hawks', targetType: 'plan_version', targetId: 'pv-off-1', expiresAt: new Date(Date.now() + 24 * HOUR).toISOString(), createdBy: 'user-oc', revokedAt: null, label: null, ...over } as ShareLink;
 }
 
 /** Stateful stand-in for the three share routes; records every call. */

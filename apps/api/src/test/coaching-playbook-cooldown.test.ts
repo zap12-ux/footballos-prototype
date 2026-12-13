@@ -14,6 +14,14 @@ afterAll(() => t.close());
 
 const api = (p: string) => `/api/v1${p}`;
 
+describe('stablePageId', () => {
+  it('rejects a document id that is not a UUID', () => {
+    expect(() => stablePageId('not-a-uuid', 1)).toThrow(/not a UUID/);
+    expect(() => stablePageId('zz'.repeat(16), 1)).toThrow();
+    expect(stablePageId('0b6f2d9c-4f6e-4b53-9c2a-1d2e3f405162', 1)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
 describe('playbook re-extraction: stable page ids and cooldown (backlog 18)', () => {
   let docId: string;
   let versionId: string;

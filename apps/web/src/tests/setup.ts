@@ -67,6 +67,10 @@ if (typeof window !== 'undefined' && window !== (globalThis as unknown as Window
 // jsdom does not implement scrolling; the app calls it on screen changes.
 Object.defineProperty(window, 'scrollTo', { value: () => undefined, configurable: true, writable: true });
 
+// jsdom does not implement canvas and logs "Not implemented: HTMLCanvasElement.prototype.getContext" on every call,
+// which is slow under load. Answer "no 2d context" like a browser without canvas support.
+Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: () => null, configurable: true, writable: true });
+
 afterEach(() => {
   cleanup();
   window.localStorage.clear();

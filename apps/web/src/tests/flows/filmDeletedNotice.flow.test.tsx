@@ -54,6 +54,13 @@ describe('flow: deleted film notice', () => {
     expect(document.querySelector('video')).toBeNull();
   });
 
+  it.each(['-5', 'abc', 'NaN'])('does not cite a time for an invalid ?t=%s on a deleted film', async (t) => {
+    renderDeleted('user-head', `${ASSET}&t=${t}`);
+    const notice = await screen.findByTestId('deleted-notice');
+    expect(notice).toHaveTextContent('This film was deleted. The video can no longer be played.');
+    expect(notice).not.toHaveTextContent('cited snap');
+  });
+
   it('has no axe violations (colour contrast off)', async () => {
     const { container } = renderDeleted('user-head');
     await screen.findByTestId('deleted-notice');

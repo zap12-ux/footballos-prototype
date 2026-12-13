@@ -7,9 +7,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { client, putChunks, sleep, DEFAULT_CONTEXT } from './b6-lib.mjs';
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
 const must = (r, what, ok = [200, 201, 202]) => {
   if (!ok.includes(r.status)) throw new Error(`seed: ${what} failed ${r.status} ${String(JSON.stringify(r.body?.error ?? r.body)).slice(0, 300)}`);

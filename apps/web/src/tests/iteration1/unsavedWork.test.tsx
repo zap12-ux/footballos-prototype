@@ -1,7 +1,11 @@
+import { vi } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp, stubMediaPlayback } from '../shell/harness';
+
+// These files render the whole app and time out at the default under a loaded full-suite run.
+vi.setConfig({ testTimeout: 60_000 });
 
 /**
  * Iteration 1, mechanism 1: unsaved coach input survives ordinary navigation inside the

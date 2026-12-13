@@ -10,7 +10,7 @@ import type { PlanVersionRow } from './plans.js';
 export type ShareLinkRow = typeof shareLinks.$inferSelect;
 
 export const serializeShareLink = (s: ShareLinkRow): ShareLink => ({
-  id: s.id, teamId: s.teamId, targetType: s.targetType as ShareLink['targetType'], targetId: s.targetId, tokenHash: s.tokenHash, expiresAt: s.expiresAt, createdBy: s.createdBy, revokedAt: s.revokedAt, label: s.label,
+  id: s.id, teamId: s.teamId, targetType: s.targetType as ShareLink['targetType'], targetId: s.targetId, expiresAt: s.expiresAt, createdBy: s.createdBy, revokedAt: s.revokedAt, label: s.label,
 });
 
 export function hashToken(token: string): string {

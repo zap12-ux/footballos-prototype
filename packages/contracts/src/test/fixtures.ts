@@ -113,6 +113,6 @@ export const fixtures = {
     createdBy: ID.user, createdAt: NOW, approvedBy: null, approvedAt: null, override: false, overrideReason: null, supersededAt: null, supersededByVersionId: null, version: 1,
   },
   PlanComment: { id: ID.comment, versionId: ID.planVersion, sectionKey: 'runs', itemId: ID.item, authorUserId: ID.user, body: 'Add the counter', createdAt: NOW, resolvedAt: null },
-  ShareLink: { id: ID.share, teamId: ID.team, targetType: 'plan_version', targetId: ID.planVersion, tokenHash: 'abc', expiresAt: LATER, createdBy: ID.user, revokedAt: null, label: null },
+  ShareLink: { id: ID.share, teamId: ID.team, targetType: 'plan_version', targetId: ID.planVersion, expiresAt: LATER, createdBy: ID.user, revokedAt: null, label: null },
   ReportSnapshot: { id: ID.snapshot, teamId: ID.team, opponentId: ID.opponent, title: 'Week 1 scout', findings: [], generatedBy: ID.user, generatedAt: NOW, inputsHash: 'abc' },
 } as const;

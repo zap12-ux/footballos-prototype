@@ -12,12 +12,13 @@
 import { createHash, createHmac } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const URL_ = (process.env.FOS_URL || 'http://127.0.0.1:8792').replace(/\/+$/, '');
 export const API = URL_ + '/api/v1';
 export const DATA_DIR = process.env.FOS_DATA_DIR || '';
 export const LOG = process.env.FOS_LOG || '';
-export const DEMO_FILM = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'fixtures', 'media', 'clips');
+export const DEMO_FILM = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'media', 'clips');
 
 export function env(k, required = true) {
   const v = process.env[k];

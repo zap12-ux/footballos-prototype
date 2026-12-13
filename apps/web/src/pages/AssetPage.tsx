@@ -65,7 +65,7 @@ export function AssetPage() {
   const { assetId = '' } = useParams();
   const [params] = useSearchParams();
   const requestedParam = params.get('t');
-  const requestedSec = requestedParam !== null && requestedParam !== '' && Number.isFinite(Number(requestedParam)) ? Number(requestedParam) : null;
+  const requestedSec = requestedParam !== null && requestedParam !== '' && Number.isFinite(Number(requestedParam)) && Number(requestedParam) >= 0 ? Number(requestedParam) : null;
   const api = useApi();
   const ws = useWorkspace();
   const me = useMe();

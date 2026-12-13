@@ -135,7 +135,6 @@ export const ShareLinkSchema = z.object({
   targetType: ShareTargetTypeSchema,
   targetId: IdSchema,
   /** Hash of the token; the raw token is shown once at creation. */
-  tokenHash: z.string().min(1),
   expiresAt: TimestampSchema,
   createdBy: IdSchema,
   revokedAt: TimestampSchema.nullable(),

@@ -249,10 +249,14 @@ describe('§15.3 recommendations and §15.4 unit plans', () => {
     expect([share.status, share.body]).toEqual([201, expect.anything()]);
     expect(share.body.token).toMatch(/^[A-Za-z0-9_-]{40,}$/);
     expect(share.body.url).toBe(`http://localhost:5173/shared/${share.body.token}`);
-    expect(share.body.link.tokenHash).not.toContain(share.body.token);
+    expect(share.body.link).not.toHaveProperty('tokenHash');
     expect(new Date(share.body.link.expiresAt).getTime() - t.clock.now.getTime()).toBe(48 * 3_600_000);
-    const listed = await call(t, 'GET', api(`/plan-versions/${approvedId}/share-links`), undefined, f.an.cookie);
+    const listed = await call(t, 'GET', api(`/plan-versions/${approvedId}/share-links`), undefined, dc.cookie);
     expect(listed.body.items).toHaveLength(1);
+    expect(listed.body.items[0]).not.toHaveProperty('tokenHash');
+    // Same approver check as creation: position coach, analyst and the other unit's coordinator are refused.
+    for (const who of [f.pc, f.an]) expect((await call(t, 'GET', api(`/plan-versions/${approvedId}/share-links`), undefined, who.cookie)).status).toBe(403);
+    expect((await call(t, 'GET', api(`/plan-versions/${approvedId}/share-links`), undefined, other.hc.cookie)).status).toBe(404);
     expect(JSON.stringify(listed.body)).not.toContain(share.body.token);
 
     const pub = await t.app.request(api(`/shared/${share.body.token}`));

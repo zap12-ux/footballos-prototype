@@ -222,7 +222,7 @@ GamePlanVersion { id, planId, number, status: 'draft'|'in_review'|'approved'|'su
 PlanSection { key: OffenseSectionKey|DefenseSectionKey|SpecialTeamsSectionKey, title, items: PlanItem[] }
 PlanItem { id, text, sourceRecommendationId: string|null, conceptIds: string[], packageIds: string[], order }
 PlanComment { id, versionId, sectionKey: string|null, itemId: string|null, authorUserId, body, createdAt, resolvedAt }
-ShareLink { id, teamId, targetType: 'plan_version'|'report_snapshot', targetId, tokenHash, expiresAt, createdBy, revokedAt, label: string(1–80)|null }
+ShareLink { id, teamId, targetType: 'plan_version'|'report_snapshot', targetId, expiresAt, createdBy, revokedAt, label: string(1–80)|null }
 
 OffenseSectionKey = 'objectives'|'personnel'|'formations'|'runs'|'passes'|'protections'|'opening_script'|'third_down'|'red_zone'|'short_yardage'|'two_minute'
 DefenseSectionKey = 'opponent_tendencies'|'fronts'|'fits'|'coverages'|'pressures'|'matchups'|'third_down'|'red_zone'|'short_yardage'|'two_minute'

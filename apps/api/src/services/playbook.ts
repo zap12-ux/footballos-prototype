@@ -4,6 +4,7 @@ import type {
   Concept, CreateConceptRequest, CreatePlaybookVersionRequest, CreateTermRequest, ExtractionStatus, ExtractionSummary, PatchConceptRequest, PatchTermRequest,
   PlaybookDocument, PlaybookPage, PlaybookVersion, SourceRef, Term, Unit,
 } from '@footballos/contracts';
+import { IdSchema } from '@footballos/contracts';
 import type { Job } from '@footballos/media';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/db.js';
@@ -78,6 +79,7 @@ export function listPages(ctx: AppContext, documentId: string): PageRow[] {
  * under the id it already had and anything holding a page id keeps working.
  */
 export function stablePageId(documentId: string, pageNumber: number): string {
+  if (!IdSchema.safeParse(documentId).success) throw new Error(`stablePageId: document id is not a UUID: ${documentId}`);
   const h = createHash('sha1').update(Buffer.from(documentId.replace(/-/g, ''), 'hex')).update(`page:${pageNumber}`).digest();
   h[6] = (h[6]! & 0x0f) | 0x50;
   h[8] = (h[8]! & 0x3f) | 0x80;

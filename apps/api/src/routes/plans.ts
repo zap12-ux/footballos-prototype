@@ -130,7 +130,8 @@ export function planRoutes(ctx: AppContext) {
     })
     .get('/plan-versions/:id/share-links', zv('param', idParam), (c) => {
       const v = requireVersion(ctx, c.req.valid('param').id, teamIdsOf(c.var.auth));
-      requireMembership(c.var.auth, v.teamId);
+      const m = requireMembership(c.var.auth, v.teamId);
+      assert(policy.canApproveUnitPlan(m, planOf(v).unit).allowed, 'Only the head coach or the unit coordinator lists share links');
       return c.json({ items: listShareLinksForTarget(ctx, v.id).map(serializeShareLink) }, 200);
     })
     .delete('/share-links/:id', zv('param', idParam), (c) => {
