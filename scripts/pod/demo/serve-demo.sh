@@ -39,6 +39,8 @@ if [ "${FOS_SKIP_BUILD:-0}" != 1 ]; then
   for w in packages/contracts packages/media packages/ai apps/api; do npm run build -w "$w" 2>&1 | tail -2; done
   (cd apps/web && VITE_BASE_PATH=/ npx vite build 2>&1 | tail -3)
 fi
+# Version the asset URLs per deploy (see nginx-demo.conf): /assets/x.js -> /assets/<epoch>/x.js
+BUILD_ID=$(date +%s); sed -i -E "s#/assets/([0-9]+/)?#/assets/${BUILD_ID}/#g" apps/web/dist/index.html
 set -a; . "$ENVF"; set +a
 npx tsx --tsconfig apps/api/tsconfig.tsx.json apps/api/src/scripts/migrate.ts 2>&1 | tail -2
 
