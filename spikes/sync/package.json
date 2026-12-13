@@ -1,0 +1,9 @@
+{
+  "name": "footballos-spike-sync",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --root .",
+    "bench": "tsx src/bench.ts"
+  }
+}
