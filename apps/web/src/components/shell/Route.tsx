@@ -12,17 +12,17 @@ export function RouteLine({ state = 'direction', label }: { state?: RouteState; 
   );
 }
 
-/** Pentagon mark with the route underneath (the v2 logo lockup). */
+/** Logo lockup: the wordmark with the route underneath. "OS" is bold and high-contrast. */
 export function Wordmark({ to }: { to?: string }) {
   const body = (
     <>
-      <svg className="mark" width="24" height="26" viewBox="0 0 24 26" aria-hidden="true" focusable="false">
-        <path d="M12 1.5L22 8.6L18.2 20.5H5.8L2 8.6Z" fill="none" stroke="var(--gold)" strokeWidth="2" strokeLinejoin="round" />
-        <path d="M2 24H12L15 21.5H23" fill="none" stroke="var(--gold)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
       <span className="wm-text">
-        Football<span>OS</span>
+        Football<b>OS</b>
       </span>
+      <svg className="wm-route" viewBox="0 0 120 12" aria-hidden="true" focusable="false">
+        <path d="M1 9H44L58 3H112" fill="none" stroke="var(--gold)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M110 0L119 3L110 6Z" fill="var(--gold)" />
+      </svg>
     </>
   );
   return <span className="wordmark">{to ? <a href={to}>{body}</a> : body}</span>;

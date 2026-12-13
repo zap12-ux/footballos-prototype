@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { EnvironmentKind } from '../../api/contracts';
 import { describeError, type ActionStatus } from '../../api/hooks';
+import { RouteLine } from './Route';
 
 /** Environment label from `Team.environmentKind`; shown on every screen. */
 export function EnvironmentLabel({ kind, detail }: { kind: EnvironmentKind; detail?: string }) {
@@ -40,7 +41,7 @@ export function DataState<T>({
   if (state.status === 'loading') {
     return (
       <div className="data-state loading" role="status" aria-live="polite">
-        <span className="spinner" aria-hidden="true" />
+        <span className="state-route" aria-hidden="true"><RouteLine state="working" /></span>
         Loading {label}…
       </div>
     );
@@ -48,6 +49,7 @@ export function DataState<T>({
   if (state.status === 'error') {
     return (
       <div className="data-state error" role="alert">
+        <span className="state-route" aria-hidden="true"><RouteLine state="broken" /></span>
         <p>
           <strong>Could not load {label}.</strong> {describeError(state.error)}
         </p>
@@ -72,6 +74,7 @@ export function TableScroll({ label, className, children }: { label: string; cla
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="empty-state">
+      <span className="state-route" aria-hidden="true"><RouteLine state="pending" /></span>
       <p>
         <strong>{title}</strong>
       </p>

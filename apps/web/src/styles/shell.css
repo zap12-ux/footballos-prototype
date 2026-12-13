@@ -394,7 +394,14 @@ h1, h2, h3, .wordmark, .uc-title { font-family: var(--font-display); letter-spac
 @media (prefers-reduced-motion: reduce) { .route.working .r-line { animation: none; stroke-dashoffset: 0; } }
 
 .wordmark::before { content: none; }
-.wordmark .mark { flex: none; }
+.wordmark { flex-direction: column; align-items: flex-start; gap: 2px; }
+.wordmark .wm-text { line-height: 1; color: var(--ink-soft); }
+.app-header .wordmark span { color: inherit; }
+/* "OS" is always a different colour from "Football": white on dark, brand red on light. */
+.wordmark .wm-text b { color: var(--ink-strong); font-weight: 800; }
+:root[data-theme='light'] .wordmark .wm-text { color: var(--ink); }
+:root[data-theme='light'] .wordmark .wm-text b { color: var(--gold); }
+.wordmark .wm-route { width: 100%; height: 10px; display: block; }
 
 /* Status chips: a label and a shape, never colour alone. */
 .status { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: var(--text-xs); padding: 2px 8px; border-radius: var(--radius); border: 1px solid var(--line-strong); color: var(--ink-soft); background: var(--surface-2); white-space: nowrap; }
@@ -418,3 +425,5 @@ h1, h2, h3, .wordmark, .uc-title { font-family: var(--font-display); letter-spac
 .pub-route .route { width: 100%; max-width: 560px; margin-left: auto; }
 .wordmark-link { text-decoration: none; }
 .wordmark, .app-header .wordmark { text-transform: none; letter-spacing: -0.02em; font-size: 19px; }
+.state-route { display: block; margin-bottom: var(--space-2); }
+.state-route .route { width: 100%; max-width: 220px; height: 24px; }
