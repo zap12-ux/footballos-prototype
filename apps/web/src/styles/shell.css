@@ -219,9 +219,12 @@ input[type='email'], input[type='password'], input[type='date'], input[type='dat
 .plan-sections { display: grid; gap: 12px; }
 .plan-section { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
 .plan-section h2 { font-size: 15px; color: var(--ink-strong); }
-.plan-items { margin: 0 0 8px; padding-left: 20px; }
-.plan-items li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
-.plan-items li > span:first-child { flex: 1 1 240px; }
+.plan-items { margin: 0 0 10px; padding-left: 22px; }
+.plan-items li { display: flex; gap: 4px 10px; align-items: baseline; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.plan-items li::marker { color: var(--ink-soft); font-size: 12px; }
+.plan-items li > span:first-child { flex: 1 1 200px; }
+.plan-items li > button.link { margin-left: auto; white-space: nowrap; }
+.plan-section h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; }
 .add-item { display: flex; gap: 8px; }
 .add-item input { flex: 1; min-width: 0; }
 .comments textarea, .comments select { width: 100%; margin-bottom: 8px; }
