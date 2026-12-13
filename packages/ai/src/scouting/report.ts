@@ -5,6 +5,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { UnitSchema, type MediaAsset, type ScheduledGame } from "@footballos/contracts";
+import { matchesSituation, type SituationFilter } from "./situation.js";
 import { COMPUTE_VERSION, computeFindings } from "../stats/findings.js";
 import { indexLabels, resolveLabelValue, segmentExclusion, type StatSegment } from "../stats/resolve.js";
 import type { Label, PlaySegment, ReportSnapshot, ReviewBasis, ScoutingFinding, Unit } from "../types.js";
@@ -22,6 +23,8 @@ export interface BuildScoutingReportInput {
   opponentId: string;
   unit: Unit;
   reviewBasis: ReviewBasis;
+  /** Down-and-distance filter applied to the plays before any finding is computed; default `all`. */
+  situation?: SituationFilter;
   /** The team's games (any opponent); only this opponent's games are used. */
   games: ReportGame[];
   /** Optional `gameIds=` filter from the route: restrict to these games. */
@@ -47,6 +50,7 @@ export interface ScoutingReport {
   opponentId: string;
   unit: Unit;
   reviewBasis: ReviewBasis;
+  situation: SituationFilter;
   findings: ScoutingFinding[];
   games: ReportGameEntry[];
   /** Segments of this unit eligible under the review basis (the plays the report draws on). */
@@ -83,6 +87,8 @@ function hashInputs(input: BuildScoutingReportInput, games: ReportGameEntry[], s
     opponentId: input.opponentId,
     unit: input.unit,
     reviewBasis: input.reviewBasis,
+    // Left out when "all" so hashes (and recommendations stored against them) from before the filter stay valid.
+    ...(input.situation && input.situation !== "all" ? { situation: input.situation } : {}),
     games: games.map((g) => ({ gameId: g.gameId, assetIds: [...g.assetIds].sort() })),
     segments: segments.map((s) => [s.id, s.version]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
     labels: labels.map((l) => [l.id, l.version]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
@@ -115,7 +121,10 @@ export function buildScoutingReport(input: BuildScoutingReportInput): ScoutingRe
   const labels = input.labels.filter((l) => segmentIds.has(l.segmentId));
   const byKey = indexLabels(labels);
 
-  const statSegments: StatSegment[] = segments.map((s) => ({
+  const situation: SituationFilter = input.situation ?? "all";
+  const statSegments: StatSegment[] = segments
+    .filter((s) => matchesSituation(situation, byKey.get(s.id), reviewBasis))
+    .map((s) => ({
     id: s.id,
     gameId: s.gameId,
     unit: segmentUnit(assetsById.get(s.assetId) as ReportAsset, byKey.get(s.id), reviewBasis),
@@ -123,25 +132,33 @@ export function buildScoutingReport(input: BuildScoutingReportInput): ScoutingRe
     supersededBy: s.supersededBy,
   }));
 
+  const keptIds = new Set(statSegments.map((s) => s.id));
+  const filteredSegments = segments.filter((s) => keptIds.has(s.id));
+  const filteredLabels = labels.filter((l) => keptIds.has(l.segmentId));
   const findings = computeFindings(statSegments, labels, { teamId, opponentId, unit, reviewBasis, now });
   const sampleSize = statSegments.filter((s) => segmentExclusion(s, reviewBasis, unit) === null).length;
 
-  const gameEntries: ReportGameEntry[] = games.map((g) => ({
-    gameId: g.id,
-    assetIds: [...assetsById.values()].filter((a) => a.gameId === g.id).map((a) => a.id),
-  }));
+  // Under a filter, list only the film that holds at least one matching play.
+  const usedAssetIds = new Set(segments.filter((s) => matchesSituation(situation, byKey.get(s.id), reviewBasis)).map((s) => s.assetId));
+  const gameEntries: ReportGameEntry[] = games
+    .map((g) => ({
+      gameId: g.id,
+      assetIds: [...assetsById.values()].filter((a) => a.gameId === g.id && (situation === "all" || usedAssetIds.has(a.id))).map((a) => a.id),
+    }))
+    .filter((g) => situation === "all" || g.assetIds.length > 0);
 
   return {
     teamId,
     opponentId,
     unit,
     reviewBasis,
+    situation,
     findings,
     games: gameEntries,
     sampleSize,
     computedAt: now().toISOString(),
     computeVersion: COMPUTE_VERSION,
-    inputsHash: hashInputs(input, gameEntries, segments, labels),
+    inputsHash: hashInputs(input, gameEntries, filteredSegments, filteredLabels),
   };
 }
 

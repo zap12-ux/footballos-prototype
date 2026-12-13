@@ -16,6 +16,7 @@ export { planFrameSampling, type FramePlan, type FramePlanInput, type CoverageGa
 export * from "./jobs/infer-labels.js";
 export * from "./labels/apply.js";
 export * from "./scouting/report.js";
+export * from "./scouting/situation.js";
 export * from "./stats/resolve.js";
 export * from "./stats/findings.js";
 export * from "./eval/types.js";

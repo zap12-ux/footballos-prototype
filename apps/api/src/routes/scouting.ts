@@ -20,7 +20,7 @@ export function scoutingRoutes(ctx: AppContext) {
       if (!getOpponent(ctx, teamId, opponentId)) throw errors.notFound('Opponent');
       const r = computeScouting(ctx, teamId, opponentId, c.req.valid('query'));
       const body: ScoutingResponse & { teamId: string; opponentId: string; unit: string; reviewBasis: string; inputsHash: string } = {
-        findings: r.findings, games: r.games, sampleSize: r.sampleSize, computedAt: r.computedAt, computeVersion: r.computeVersion,
+        findings: r.findings, games: r.games, sampleSize: r.sampleSize, situation: r.situation, computedAt: r.computedAt, computeVersion: r.computeVersion,
         teamId: r.teamId, opponentId: r.opponentId, unit: r.unit, reviewBasis: r.reviewBasis, inputsHash: r.inputsHash,
       };
       return c.json(body, 200);

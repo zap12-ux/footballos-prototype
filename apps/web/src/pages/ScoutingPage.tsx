@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useApi, useAction, useResource } from '../api/hooks';
-import { UNIT_LABELS, type EvidenceRef, type ReviewBasis, type ScoutingFinding, type Unit } from '../api/contracts';
+import { UNIT_LABELS, type EvidenceRef, type ReviewBasis, type ScoutingFinding, type SituationFilter, type Unit } from '../api/contracts';
 import { DataState, EmptyState, PageHeader, SaveStatus, formatDate, formatDateTime, formatSeconds, humanize } from '../components/shell/ui';
 import { useWorkspace } from '../workspace/WorkspaceContext';
 
@@ -107,6 +107,15 @@ export function FindingCard({ finding, href, deletedAssetIds }: { finding: Scout
   );
 }
 
+const SITUATION_OPTIONS: { value: SituationFilter; label: string; hint: string }[] = [
+  { value: 'all', label: 'All downs', hint: 'Every play' },
+  { value: 'first_and_ten', label: '1st and 10', hint: 'Down 1, 10 yards to go' },
+  { value: 'second_and_long', label: '2nd and long', hint: 'Down 2, 7 or more yards to go' },
+  { value: 'third_and_short', label: '3rd and short', hint: 'Down 3, 3 or fewer yards to go' },
+];
+const situationLabel = (s: SituationFilter) => SITUATION_OPTIONS.find((o) => o.value === s)?.label ?? s;
+const situationHint = (s: SituationFilter) => `${situationLabel(s)} means ${(SITUATION_OPTIONS.find((o) => o.value === s)?.hint ?? '').toLowerCase()}.`;
+
 /**
  * Opponent Scouting (CONTRACTS §14.6): findings are computed on the server from stored
  * segments and labels of opponent film; the page only chooses the opponent, the unit and the
@@ -119,12 +128,13 @@ export function ScoutingPage() {
   const opponentId = ws.opponent?.id ?? null;
   const units: Unit[] = ['offense', 'defense', 'special_teams'];
   const [reviewBasis, setReviewBasis] = useState<ReviewBasis>('reviewed_only');
+  const [situation, setSituation] = useState<SituationFilter>('all');
   const [title, setTitle] = useState('');
 
   const report = useResource(async () => {
     if (!ws.team || !opponentId) return null;
-    return api.scouting.report(ws.team.id, opponentId, { unit: ws.unit, reviewBasis });
-  }, [api, ws.team?.id, opponentId, ws.unit, reviewBasis]);
+    return api.scouting.report(ws.team.id, opponentId, { unit: ws.unit, reviewBasis, situation });
+  }, [api, ws.team?.id, opponentId, ws.unit, reviewBasis, situation]);
   // Asset status is not part of the report, so read it from the game film lists; a failed read keeps the plain links.
   const deleted = useResource(async () => {
     const games = report.data?.games ?? [];
@@ -176,6 +186,13 @@ export function ScoutingPage() {
               </label>
             </div>
           </fieldset>
+          <div role="group" aria-label="Down and distance" className="unit-tabs" data-testid="situation-filter">
+            {SITUATION_OPTIONS.map((o) => (
+              <button key={o.value} type="button" className="chip" aria-pressed={situation === o.value} onClick={() => setSituation(o.value)} title={o.hint}>
+                {o.label}
+              </button>
+            ))}
+          </div>
         </div>
       </PageHeader>
       {!opponentId ? (
@@ -193,7 +210,7 @@ export function ScoutingPage() {
                 <section className="card tight report-meta" aria-labelledby="report-meta-heading">
                   <h2 id="report-meta-heading">What this report is built from</h2>
                   <p className="small" data-testid="report-meta">
-                    Sample {r.sampleSize} snaps · {reviewBasis === 'reviewed_only' ? 'reviewed labels only' : 'includes unreviewed model labels'} · computed {formatDateTime(r.computedAt, ws.team?.timezone)} · {r.computeVersion}
+                    Sample {r.sampleSize} snaps{situation === 'all' ? '' : ` · ${situationLabel(situation)}`} · {reviewBasis === 'reviewed_only' ? 'reviewed labels only' : 'includes unreviewed model labels'} · computed {formatDateTime(r.computedAt, ws.team?.timezone)} · {r.computeVersion}
                   </p>
                   {r.games.length === 0 ? (
                     <p className="small muted">No opponent film is attached to this opponent's games yet; counts come from stored labels only.</p>
@@ -232,14 +249,21 @@ export function ScoutingPage() {
                     </label>
                     <div className="add-item">
                       <input id={`${id}-title`} type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Tuesday install" />
-                      <button type="submit" disabled={save.status === 'saving' || r.findings.length === 0}>
+                      <button type="submit" disabled={save.status === 'saving' || r.findings.length === 0 || situation !== 'all'}>
                         Save snapshot
                       </button>
                     </div>
+                    {situation !== 'all' ? <p className="small muted">Snapshots cover every play. Switch to “All downs” to save one.</p> : null}
                     <SaveStatus status={save.status} error={save.error} savedText="Snapshot saved" />
                   </form>
                 </section>
-                {r.findings.length === 0 ? (
+                {r.findings.length === 0 && situation !== 'all' ? (
+                  <EmptyState title={`Not enough plays for ${situationLabel(situation)}.`}>
+                    <p className="small" data-testid="situation-empty">
+                      {r.sampleSize} play{r.sampleSize === 1 ? '' : 's'} match this down and distance on {reviewBasis === 'reviewed_only' ? 'reviewed' : 'any'} labels, too few to report a tendency. {situationHint(situation)} Plays with a missing or unknown down or distance are left out, not guessed.
+                    </p>
+                  </EmptyState>
+                ) : r.findings.length === 0 ? (
                   <EmptyState title={`No findings yet for ${ws.opponent?.shortName} ${UNIT_LABELS[ws.unit].toLowerCase()} on this basis.`}>
                     <p className="small">Findings appear once opponent film for this unit has proposed plays with {reviewBasis === 'reviewed_only' ? 'reviewed' : 'any'} labels.</p>
                   </EmptyState>

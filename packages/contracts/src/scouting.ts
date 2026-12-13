@@ -75,8 +75,18 @@ const idList = z.preprocess(
   z.array(IdSchema),
 );
 
+/**
+ * Down-and-distance filter (v2 backlog C-03). Definitions, in yards to go:
+ * 1st and 10 = down 1, distance 10; 2nd and long = down 2, distance 7 or more;
+ * 3rd and short = down 3, distance 3 or less. A play with a missing or unknown down or
+ * distance (under the chosen review basis) is left out of a filtered report, never guessed.
+ */
+export const SituationFilterSchema = z.enum(['all', 'first_and_ten', 'second_and_long', 'third_and_short']);
+export type SituationFilter = z.infer<typeof SituationFilterSchema>;
+
 export const ScoutingQuerySchema = z.object({
   unit: UnitSchema,
+  situation: SituationFilterSchema.default('all'),
   reviewBasis: ReviewBasisSchema.default('reviewed_only'),
   /** Comma-separated game ids; omitted = every game against the opponent. */
   gameIds: idList.optional(),
@@ -87,6 +97,8 @@ export const ScoutingResponseSchema = z.object({
   findings: z.array(ScoutingFindingSchema),
   games: z.array(z.object({ gameId: IdSchema, assetIds: z.array(IdSchema) })),
   sampleSize: z.number().int().nonnegative(),
+  /** Echo of the filter the findings were computed under; absent on older servers. */
+  situation: SituationFilterSchema.optional(),
   computedAt: TimestampSchema,
   computeVersion: z.string().min(1),
 });

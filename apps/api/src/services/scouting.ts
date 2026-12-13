@@ -31,12 +31,12 @@ export function computeScouting(ctx: AppContext, teamId: string, opponentId: str
   const segments = assetIds.length ? ctx.db.select().from(playSegments).where(inArray(playSegments.assetId, assetIds)).orderBy(asc(playSegments.assetId), asc(playSegments.startSec)).all().map(serializeSegment) : [];
   const labels = listLabelsForSegments(ctx.db, segments.map((s) => s.id)).map(serializeLabel);
   const now = ctx.now();
-  return buildScoutingReport({ teamId, opponentId, unit: q.unit, reviewBasis: q.reviewBasis, games, gameIds: q.gameIds ?? null, assets, segments, labels, now: () => now });
+  return buildScoutingReport({ teamId, opponentId, unit: q.unit, reviewBasis: q.reviewBasis, situation: q.situation, games, gameIds: q.gameIds ?? null, assets, segments, labels, now: () => now });
 }
 
 export function createSnapshot(ctx: AppContext, userId: string, teamId: string, opponentId: string, body: CreateSnapshotRequest): SnapshotRow {
   const units: Unit[] = body.unit ? [body.unit] : ['offense', 'defense', 'special_teams'];
-  const reports = units.map((unit) => computeScouting(ctx, teamId, opponentId, { unit, reviewBasis: body.reviewBasis, gameIds: body.gameIds }));
+  const reports = units.map((unit) => computeScouting(ctx, teamId, opponentId, { unit, reviewBasis: body.reviewBasis, situation: 'all', gameIds: body.gameIds }));
   const first = reports[0];
   if (!first) throw errors.validation('Nothing to snapshot');
   const combined: ScoutingReport = {

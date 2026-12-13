@@ -36,7 +36,7 @@ export function serializeRecommendation(r: RecommendationRow, stale: { stale: bo
 export function loadInputs(ctx: AppContext, game: GameRow, unit: Unit): RecommendationInputs & { teamId: string } {
   const reportUnit = REPORT_UNIT_FOR_PLAN_UNIT[unit];
   const report = game.opponentId
-    ? computeScouting(ctx, game.teamId, game.opponentId, { unit: reportUnit, reviewBasis: 'reviewed_only' })
+    ? computeScouting(ctx, game.teamId, game.opponentId, { unit: reportUnit, reviewBasis: 'reviewed_only', situation: 'all' })
     : { teamId: game.teamId, opponentId: '', unit: reportUnit, reviewBasis: 'reviewed_only' as const, findings: [], inputsHash: 'no-opponent' };
   const version = approvedVersion(ctx.db, game.teamId, unit, game.seasonId);
   const playbook = version

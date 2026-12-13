@@ -1,4 +1,5 @@
 import type {
+  SituationFilter,
   AssistantAskRequest,
   AssistantAskResponse,
   Concept,
@@ -135,6 +136,8 @@ export interface ScoutingReport {
   findings: ScoutingFinding[];
   games: { gameId: string; assetIds: string[] }[];
   sampleSize: number;
+  /** The down-and-distance filter the findings were computed under. */
+  situation?: SituationFilter;
   computedAt: string;
   computeVersion: string;
 }
@@ -142,6 +145,8 @@ export interface ScoutingReport {
 export interface ScoutingQuery {
   unit: Unit;
   reviewBasis: ReviewBasis;
+  /** Down-and-distance filter; omitted = all plays. */
+  situation?: SituationFilter;
   gameIds?: string[];
 }
 

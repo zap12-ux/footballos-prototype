@@ -763,12 +763,25 @@ export function createFakeApi(options: FakeApiOptions = {}): Api {
         if (!db.opponents.some((o) => o.id === opponentId)) fail('not_found', 'Opponent not found.', 404);
         // The fake keeps precomputed demo findings; the API recomputes from stored labels.
         // `reviewed_only` drops every finding that needed unreviewed labels.
-        const findings = db.findings.filter((f) => f.opponentId === opponentId && f.unit === query.unit && (query.reviewBasis === 'includes_inferred' || f.reviewBasis === 'reviewed_only'));
+        let findings = db.findings.filter((f) => f.opponentId === opponentId && f.unit === query.unit && (query.reviewBasis === 'includes_inferred' || f.reviewBasis === 'reviewed_only'));
+        const situation = query.situation ?? 'all';
+        let filteredSample: number | null = null;
+        if (situation !== 'all') {
+          // The fake cannot recompute percentages; it counts the matching plays (coach-set down and
+          // distance only) and returns no findings, so the page shows its "not enough plays" state.
+          const value = (segmentId: string, key: string) => {
+            const l = db.labels.find((x) => x.segmentId === segmentId && x.key === key);
+            return l && (l.accepted.status === 'accepted' || l.accepted.status === 'corrected') ? Number(l.accepted.value) : NaN;
+          };
+          const fits = (d: number, y: number) => (situation === 'first_and_ten' ? d === 1 && y === 10 : situation === 'second_and_long' ? d === 2 && y >= 7 : d === 3 && y <= 3);
+          filteredSample = db.segments.filter((s) => fits(value(s.id, 'situation_down'), value(s.id, 'situation_distance'))).length;
+          findings = [];
+        }
         const gameIds = new Set(findings.flatMap((f) => f.gameIds));
         const games = db.games
           .filter((g) => g.opponentId === opponentId && (gameIds.size === 0 || gameIds.has(g.id)))
           .map((g) => ({ gameId: g.id, assetIds: db.assets.filter((a) => a.gameId === g.id && a.context.analyzedTeam === 'opponent' && a.status === 'ready').map((a) => a.id) }));
-        return delay({ findings, games, sampleSize: Math.max(0, ...findings.map((f) => f.sampleSize)), computedAt: nowIso(), computeVersion: 'stats-0.1' });
+        return delay({ findings, games, situation, sampleSize: filteredSample ?? Math.max(0, ...findings.map((f) => f.sampleSize)), computedAt: nowIso(), computeVersion: 'stats-0.1' });
       },
       async snapshots(teamId, opponentId) {
         requireTeam(teamId);

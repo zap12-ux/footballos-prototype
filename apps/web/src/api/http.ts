@@ -232,7 +232,7 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
         json(
           v1.teams[':teamId'].opponents[':opponentId'].scouting.$get({
             param: { teamId, opponentId },
-            query: { unit: query.unit, reviewBasis: query.reviewBasis, ...(query.gameIds?.length ? { gameIds: query.gameIds.join(',') } : {}) },
+            query: { unit: query.unit, reviewBasis: query.reviewBasis, ...(query.situation && query.situation !== 'all' ? { situation: query.situation } : {}), ...(query.gameIds?.length ? { gameIds: query.gameIds.join(',') } : {}) },
           }),
         ),
       snapshots: async (teamId, opponentId) => (await json(v1.teams[':teamId'].opponents[':opponentId'].scouting.snapshots.$get({ param: { teamId, opponentId } }))).items,

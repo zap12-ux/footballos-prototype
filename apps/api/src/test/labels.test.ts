@@ -254,6 +254,14 @@ describe('§14.6 scouting from stored labels', () => {
     expect((await call(t, 'GET', `${base}?unit=offense`, undefined, beta.hc.cookie)).status).toBe(404);
     expect((await call(t, 'GET', `/api/v1/teams/${alpha.team.id}/opponents/${crypto.randomUUID()}/scouting?unit=offense`, undefined, alpha.vw.cookie)).status).toBe(404);
     expect((await call(t, 'GET', `${base}`, undefined, alpha.vw.cookie)).status).toBe(400);
+    // down-and-distance filter: validated, echoed, and plays with no down or distance label are left out
+    expect((await call(t, 'GET', `${base}?unit=offense&situation=fourth_and_goal`, undefined, alpha.vw.cookie)).status).toBe(400);
+    const filtered = await call(t, 'GET', `${base}?unit=offense&situation=third_and_short`, undefined, alpha.vw.cookie);
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.situation).toBe('third_and_short');
+    expect(filtered.body.sampleSize).toBe(0);
+    expect(filtered.body.findings).toEqual([]);
+    expect(reviewed.body.situation).toBe('all');
     // snapshots
     expect((await call(t, 'POST', `${base}/snapshots`, { title: 'Week 1 (demo)' }, alpha.vw.cookie)).status).toBe(403);
     expect((await call(t, 'POST', `${base}/snapshots`, { title: 'Week 1 (demo)' }, beta.hc.cookie)).status).toBe(404);
