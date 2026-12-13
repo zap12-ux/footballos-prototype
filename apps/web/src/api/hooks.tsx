@@ -30,21 +30,25 @@ export type ResourceState<T> =
  * Load one resource for a screen. Re-runs when `deps` change, ignores stale results, and
  * exposes `reload` for recovery buttons. No caching: every screen states its own data.
  */
-export function useResource<T>(loader: () => Promise<T>, deps: unknown[]): ResourceState<T> & { reload: () => void } {
+export function useResource<T>(loader: () => Promise<T>, deps: unknown[]): ResourceState<T> & { reload: () => void; refresh: () => void } {
   const [state, setState] = useState<ResourceState<T>>({ status: 'loading', data: null, error: null });
   const [tick, setTick] = useState(0);
   const loaderRef = useRef(loader);
   loaderRef.current = loader;
+  const soft = useRef(false);
 
   useEffect(() => {
     let active = true;
-    setState({ status: 'loading', data: null, error: null });
+    // A refresh keeps the current data on screen (no loading state), so open panels are not unmounted.
+    const keep = soft.current;
+    soft.current = false;
+    if (!keep) setState({ status: 'loading', data: null, error: null });
     loaderRef.current().then(
       (data) => {
         if (active) setState({ status: 'ready', data, error: null });
       },
       (error: unknown) => {
-        if (active) setState({ status: 'error', data: null, error });
+        if (active && !keep) setState({ status: 'error', data: null, error });
       },
     );
     return () => {
@@ -54,7 +58,12 @@ export function useResource<T>(loader: () => Promise<T>, deps: unknown[]): Resou
   }, [...deps, tick]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { ...state, reload };
+  /** Re-run the loader without a loading state; a failed refresh leaves the data already shown. */
+  const refresh = useCallback(() => {
+    soft.current = true;
+    setTick((t) => t + 1);
+  }, []);
+  return { ...state, reload, refresh };
 }
 
 export type ActionStatus = 'idle' | 'saving' | 'saved' | 'error';

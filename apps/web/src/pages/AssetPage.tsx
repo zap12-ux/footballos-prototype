@@ -455,7 +455,7 @@ export function AssetPage() {
                   </div>
                 ) : null}
                 {canEdit ? <ManualBaseline assetId={a.id} /> : null}
-                <ReviewQueue api={api} labels={labels} segments={segments} canEdit={canEdit} onSeek={seekTo} onChanged={data.reload} />
+                <ReviewQueue api={api} labels={labels} segments={segments} canEdit={canEdit} onSeek={seekTo} onChanged={data.refresh} />
                 <LabelReview
                   api={api}
                   asset={a}

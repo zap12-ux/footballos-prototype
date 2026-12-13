@@ -122,10 +122,20 @@ describe('review queue keyboard flow', () => {
       region.focus();
       await user.keyboard('s');
     }
+    // A slow server: the page's reload after the save takes a moment, as it does on the real API.
+    const segmentsOnce = api.media.segments.bind(api.media);
+    vi.spyOn(api.media, 'segments').mockImplementation(async (...a) => {
+      await new Promise((r) => setTimeout(r, 120));
+      return segmentsOnce(...a);
+    });
     region.focus();
     await user.keyboard('a');
     expect(correct).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(correct).toHaveBeenCalledTimes(1), { timeout: 9000 });
+    // The page reloads its data after a save; the open queue must not be unmounted by it.
+    await new Promise((r) => setTimeout(r, 600));
+    expect(region.isConnected).toBe(true);
+    expect(screen.getByLabelText(/Review card/)).toBe(region);
   }, 20000);
 
   it('puts a decision back with a message when the save fails', async () => {
