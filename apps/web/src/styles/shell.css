@@ -427,3 +427,14 @@ h1, h2, h3, .wordmark, .uc-title { font-family: var(--font-display); letter-spac
 .wordmark, .app-header .wordmark { text-transform: none; letter-spacing: -0.02em; font-size: 19px; }
 .state-route { display: block; margin-bottom: var(--space-2); }
 .state-route .route { width: 100%; max-width: 220px; height: 24px; }
+
+/* Review queue */
+.review-queue { margin: var(--space-4) 0; }
+.rq-progress { width: 100%; height: 6px; accent-color: var(--gold); }
+.rq-card { border: 1px solid var(--line-strong); border-radius: var(--radius-lg); padding: var(--space-4); background: var(--surface-2); outline: none; }
+.rq-card:focus-visible { box-shadow: var(--focus-ring); }
+.rq-value { font-family: var(--font-display); font-size: var(--text-xl); margin: var(--space-2) 0; }
+.rq-form { display: grid; gap: var(--space-3); margin: var(--space-3) 0; }
+.review-queue kbd { font-family: var(--font-mono); font-size: var(--text-xs); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 0 5px; margin-left: 6px; color: var(--ink-soft); }
+.rq-form label { display: grid; gap: 4px; }
+.rq-form input { width: 100%; max-width: 480px; }

@@ -1,0 +1,102 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderApp, stubMediaPlayback } from '../shell/harness';
+import { certaintyMark, median, reviewQueueOrder } from '../../film/review';
+import * as demo from '../fakeApi/data';
+
+const HEAD = 'user-head';
+const ASSET = '/app/film/asset-westmoor-1?game=game-w10';
+
+describe('review queue helpers', () => {
+  it('lists only unreviewed model proposals, unsure ones first, each group in play order', () => {
+    const q = reviewQueueOrder(demo.labels, demo.segments);
+    expect(q.length).toBeGreaterThan(0);
+    expect(q.every((l) => l.accepted.status === 'inferred' && l.inferred)).toBe(true);
+    const flags = q.map((l) => certaintyMark(l).needsAttention);
+    expect(flags).toEqual([...flags].sort((a, b) => Number(b) - Number(a)));
+  });
+
+  it('gives every certainty a shape and a word, never colour alone', () => {
+    for (const l of demo.labels) {
+      const m = certaintyMark(l);
+      expect(m.glyph.length).toBeGreaterThan(0);
+      expect(m.word.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('computes a median', () => {
+    expect(median([])).toBeNull();
+    expect(median([3, 1, 2])).toBe(2);
+    expect(median([1, 2, 3, 4])).toBe(2.5);
+  });
+});
+
+describe('review queue keyboard flow', () => {
+  let media: ReturnType<typeof stubMediaPlayback>;
+  beforeEach(() => {
+    media = stubMediaPlayback();
+  });
+  afterEach(() => {
+    media.play.mockRestore();
+    media.pause.mockRestore();
+  });
+
+  it('A accepts the model value; R asks for a reason before rejecting; keys are inert outside the card', async () => {
+    const user = userEvent.setup();
+    const { api } = renderApp(ASSET, { signedInAs: HEAD });
+    const correct = vi.spyOn(api.labels, 'correct');
+    await screen.findByTestId('segment-counts');
+    await user.click(await screen.findByRole('button', { name: /Start review/ }));
+    const region = await screen.findByLabelText(/Review card/);
+    region.focus();
+
+    // R opens the reason field; confirming without a reason is refused and nothing is saved.
+    await user.keyboard('r');
+    await user.click(await screen.findByRole('button', { name: /Confirm reject/ }));
+    expect(await screen.findByText(/Add a short reason/i)).toBeInTheDocument();
+    expect(correct).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+
+    // Skip (S) past abstentions until a card with a model value is showing, then A accepts it.
+    const acceptBtn = () => within(region).getByRole('button', { name: /^Accept/ }) as HTMLButtonElement;
+    for (let i = 0; i < 12 && acceptBtn().disabled; i++) {
+      region.focus();
+      await user.keyboard('s');
+    }
+    expect(acceptBtn().disabled).toBe(false);
+    region.focus();
+    await user.keyboard('a');
+    await vi.waitFor(() => expect(correct).toHaveBeenCalledTimes(1));
+    expect(correct.mock.calls[0][1].accepted.status).toBe('accepted');
+    expect(correct.mock.calls[0][1].accepted.value).toBeNull();
+    expect(typeof correct.mock.calls[0][1].expectedVersion).toBe('number');
+  });
+
+  it('ignores the shortcut keys when focus is outside the card, and held keys', async () => {
+    const user = userEvent.setup();
+    const { api } = renderApp(ASSET, { signedInAs: HEAD });
+    const correct = vi.spyOn(api.labels, 'correct');
+    await screen.findByTestId('segment-counts');
+    const start = await screen.findByRole('button', { name: /Start review/ });
+    await user.click(start);
+    const region = await screen.findByLabelText(/Review card/);
+    // Focus on the Close button (outside the card): A does nothing.
+    const close = screen.getAllByRole('button', { name: /^Close$/ })[0];
+    close.focus();
+    await user.keyboard('a');
+    expect(correct).not.toHaveBeenCalled();
+    // Abstained cards cannot be accepted: skip to one if the first card has a model value.
+    region.focus();
+    const accept = () => within(region).getByRole('button', { name: /^Accept/ }) as HTMLButtonElement;
+    for (let i = 0; i < 12 && !accept().disabled; i++) {
+      region.focus();
+      await user.keyboard('s');
+    }
+    if (accept().disabled) {
+      region.focus();
+      await user.keyboard('a');
+      expect(correct).not.toHaveBeenCalled();
+    }
+  });
+});

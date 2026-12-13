@@ -146,3 +146,43 @@ export function planSeek(requestedSec: number, segments: PlaySegment[], proxy: P
 export function standInToOriginal(mediaSec: number, segment: PlaySegment): number {
   return Math.round((segment.startSec + Math.max(0, mediaSec)) * 10) / 10;
 }
+
+// Review queue (slice 2) ---------------------------------------------------------------------------
+
+/** Glyph + word for the model's certainty: a shape and a label, never colour alone. */
+export function certaintyMark(label: Label): { glyph: string; word: string; needsAttention: boolean } {
+  if (!label.inferred) return { glyph: '∅', word: 'no model output', needsAttention: true };
+  if (label.inferred.abstained) return { glyph: '∅', word: 'abstained', needsAttention: true };
+  switch (label.inferred.uncertainty) {
+    case 'low':
+      return { glyph: '●', word: 'confident', needsAttention: false };
+    case 'medium':
+      return { glyph: '◐', word: 'unsure', needsAttention: true };
+    case 'high':
+      return { glyph: '▲', word: 'very unsure', needsAttention: true };
+    default:
+      return { glyph: '○', word: 'uncertainty not reported', needsAttention: true };
+  }
+}
+
+/**
+ * The labels still waiting for a coach: model-proposed, not yet reviewed. Ones that need attention
+ * (unsure, very unsure, abstained, not reported) come first; within a group, play order. Confident
+ * labels follow, so the coach spends time where the model is least sure.
+ */
+export function reviewQueueOrder(labels: Label[], segments: PlaySegment[]): Label[] {
+  const start = new Map(segments.map((s) => [s.id, s.startSec]));
+  const pending = labels.filter((l) => l.accepted.status === 'inferred' && l.inferred !== null);
+  return pending.sort((a, b) => {
+    const rank = Number(!certaintyMark(a).needsAttention) - Number(!certaintyMark(b).needsAttention);
+    if (rank !== 0) return rank;
+    return (start.get(a.segmentId) ?? 0) - (start.get(b.segmentId) ?? 0) || a.key.localeCompare(b.key);
+  });
+}
+
+export function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const v = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(v.length / 2);
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}

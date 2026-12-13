@@ -10,6 +10,7 @@ import { DataState, EmptyState, PageHeader, SaveStatus, StatusBadge, formatBytes
 import { JobList } from '../components/film/JobList';
 import { DeleteControl } from '../components/shell/DeleteControl';
 import { LabelReview } from '../film/LabelReview';
+import { ReviewQueue } from '../film/ReviewQueue';
 import { SegmentTimeline } from '../film/SegmentTimeline';
 import { ThumbnailStrip } from '../film/ThumbnailStrip';
 import { VideoPlayer, type VideoPlayerHandle } from '../film/VideoPlayer';
@@ -452,6 +453,7 @@ export function AssetPage() {
                     </ul>
                   </div>
                 ) : null}
+                <ReviewQueue api={api} labels={labels} segments={segments} canEdit={canEdit} onSeek={seekTo} onChanged={data.reload} />
                 <LabelReview
                   api={api}
                   asset={a}
