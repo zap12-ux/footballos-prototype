@@ -67,6 +67,16 @@ describe('review queue keyboard flow', () => {
     expect(acceptBtn().disabled).toBe(false);
     region.focus();
     await user.keyboard('a');
+    // Held for the undo window: nothing is saved yet. U undoes it and still saves nothing.
+    expect(await screen.findByTestId('rq-held')).toBeInTheDocument();
+    expect(correct).not.toHaveBeenCalled();
+    await user.keyboard('u');
+    expect(screen.queryByTestId('rq-held')).toBeNull();
+    expect(correct).not.toHaveBeenCalled();
+    // Accept again, then closing the queue saves the held decision straight away.
+    region.focus();
+    await user.keyboard('a');
+    await user.click(screen.getAllByRole('button', { name: /^Close$/ })[0]);
     await vi.waitFor(() => expect(correct).toHaveBeenCalledTimes(1));
     expect(correct.mock.calls[0][1].accepted.status).toBe('accepted');
     expect(correct.mock.calls[0][1].accepted.value).toBeNull();
@@ -98,5 +108,42 @@ describe('review queue keyboard flow', () => {
       await user.keyboard('a');
       expect(correct).not.toHaveBeenCalled();
     }
+  });
+
+  it('saves a held decision by itself once the undo window has passed', async () => {
+    const user = userEvent.setup();
+    const { api } = renderApp(ASSET, { signedInAs: HEAD });
+    const correct = vi.spyOn(api.labels, 'correct');
+    await screen.findByTestId('segment-counts');
+    await user.click(await screen.findByRole('button', { name: /Start review/ }));
+    const region = await screen.findByLabelText(/Review card/);
+    const accept = () => within(region).getByRole('button', { name: /^Accept/ }) as HTMLButtonElement;
+    for (let i = 0; i < 12 && accept().disabled; i++) {
+      region.focus();
+      await user.keyboard('s');
+    }
+    region.focus();
+    await user.keyboard('a');
+    expect(correct).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(correct).toHaveBeenCalledTimes(1), { timeout: 9000 });
+  }, 20000);
+
+  it('puts a decision back with a message when the save fails', async () => {
+    const user = userEvent.setup();
+    const { api } = renderApp(ASSET, { signedInAs: HEAD });
+    vi.spyOn(api.labels, 'correct').mockRejectedValue(new Error('boom'));
+    await screen.findByTestId('segment-counts');
+    await user.click(await screen.findByRole('button', { name: /Start review/ }));
+    const region = await screen.findByLabelText(/Review card/);
+    const accept = () => within(region).getByRole('button', { name: /^Accept/ }) as HTMLButtonElement;
+    for (let i = 0; i < 12 && accept().disabled; i++) {
+      region.focus();
+      await user.keyboard('s');
+    }
+    region.focus();
+    await user.keyboard('a');
+    await user.click(screen.getAllByRole('button', { name: /^Close$/ })[0]);
+    await user.click(await screen.findByRole('button', { name: /Start review/ }));
+    expect(await screen.findByText(/was not saved|not saved/i)).toBeInTheDocument();
   });
 });

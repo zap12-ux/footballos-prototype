@@ -438,3 +438,4 @@ h1, h2, h3, .wordmark, .uc-title { font-family: var(--font-display); letter-spac
 .review-queue kbd { font-family: var(--font-mono); font-size: var(--text-xs); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 0 5px; margin-left: 6px; color: var(--ink-soft); }
 .rq-form label { display: grid; gap: 4px; }
 .rq-form input { width: 100%; max-width: 480px; }
+.rq-held { border-left: 4px solid var(--gold); padding: var(--space-2) var(--space-3); background: var(--surface-2); margin: var(--space-3) 0; }

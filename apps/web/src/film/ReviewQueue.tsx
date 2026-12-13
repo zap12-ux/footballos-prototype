@@ -15,7 +15,22 @@ interface Props {
   onChanged: () => void;
 }
 
+function timingSummary(timings: Timing[]): string {
+  const count = (d: Timing['decision']) => timings.filter((t) => t.decision === d).length;
+  const med = median(timings.filter((t) => t.decision !== 'skipped').map((t) => t.ms / 1000));
+  return `Review queue, this visit: ${timings.length - count('skipped')} decisions (${count('accepted')} accepted, ${count('rejected')} rejected, ${count('corrected')} changed), ${count('skipped')} skipped, median ${med === null ? 'n/a' : med.toFixed(1) + ' s'} per decision. Measured in the browser on this visit only; includes time spent watching film.`;
+}
+
+/** Seconds a decision waits before it is saved, so a slip can be undone. */
+const UNDO_SECONDS = 6;
+
 type Mode = 'idle' | 'reject' | 'change';
+interface Held {
+  label: Label;
+  decision: 'accepted' | 'rejected' | 'corrected';
+  input: { value: string | null; reason: string };
+  ms: number;
+}
 interface Timing {
   decision: 'accepted' | 'rejected' | 'corrected' | 'skipped';
   ms: number;
@@ -34,26 +49,32 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
   const [mode, setMode] = useState<Mode>('idle');
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [timings, setTimings] = useState<Timing[]>([]);
   const shownAt = useRef(Date.now());
   const card = useRef<HTMLDivElement>(null);
   const startBtn = useRef<HTMLButtonElement>(null);
   const clearMsg = useRef<HTMLParagraphElement>(null);
-  // A label+version already sent: blocks a second submit while the reload is still in flight.
-  const sent = useRef(new Set<string>());
+  // id -> version of labels decided this visit (held or saved): hidden from the queue until the reload shows them reviewed.
+  const [hidden, setHidden] = useState<Map<string, number>>(new Map());
+  const [saving, setSaving] = useState(0);
+  const [held, setHeld] = useState<Held | null>(null);
+  const heldRef = useRef<Held | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const latest = useRef({ api, onChanged });
+  latest.current = { api, onChanged };
   const [note, setNote] = useState<string | null>(null);
   const wasOpen = useRef(false);
 
   const queue = useMemo(() => {
-    const ordered = reviewQueueOrder(labels, segments);
+    const ordered = reviewQueueOrder(labels, segments).filter((l) => hidden.get(l.id) !== l.version);
     const skipSet = new Set(skipped);
     return [...ordered.filter((l) => !skipSet.has(l.id)), ...ordered.filter((l) => skipSet.has(l.id))];
-  }, [labels, segments, skipped]);
+  }, [labels, segments, skipped, hidden]);
   const current = queue[0] ?? null;
   const segment = current ? segments.find((s) => s.id === current.segmentId) ?? null : null;
-  const done = timings.filter((t) => t.decision !== 'skipped').length;
+  const done = timings.filter((t) => t.decision !== 'skipped').length + (held ? 1 : 0) + saving;
   const total = done + queue.length;
 
   // A new item starts a new timer, resets the form and takes keyboard focus.
@@ -62,8 +83,6 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
     setMode('idle');
     setValue('');
     setReason('');
-    setError(null);
-    setNote(null);
     if (open) (card.current ?? clearMsg.current)?.focus();
   }, [current?.id, open]);
 
@@ -73,8 +92,76 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
     wasOpen.current = open;
   }, [open]);
 
+  // Saves a held decision. Runs one at a time so versions and the reload stay in order.
+  function commit(h: Held) {
+    setSaving((n) => n + 1);
+    chain.current = chain.current.then(async () => {
+      try {
+        await latest.current.api.labels.correct(h.label.id, {
+          accepted: { value: h.input.value, status: h.decision },
+          reason: h.input.reason || undefined,
+          expectedVersion: h.label.version,
+        });
+        setTimings((t) => [...t, { decision: h.decision, ms: h.ms }]);
+      } catch (e) {
+        // Not saved: put the label back in the queue and say so.
+        setHidden((m) => {
+          const n = new Map(m);
+          n.delete(h.label.id);
+          return n;
+        });
+        setError(e instanceof ApiError && e.status === 409 ? 'A label changed elsewhere and was not saved. It has been reloaded; decide again.' : `A decision was not saved (${describeError(e)}). It is back in the queue.`);
+      }
+      setSaving((n) => n - 1);
+      latest.current.onChanged();
+    });
+  }
+
+  function flushHeld() {
+    const h = heldRef.current;
+    if (!h) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    heldRef.current = null;
+    setHeld(null);
+    commit(h);
+  }
+
+  function undo() {
+    const h = heldRef.current;
+    if (!h) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    heldRef.current = null;
+    setHeld(null);
+    setHidden((m) => {
+      const n = new Map(m);
+      n.delete(h.label.id);
+      return n;
+    });
+    setTimeout(() => card.current?.focus(), 0);
+    setNote(`Undone. Nothing was saved for play ${segments.find((x) => x.id === h.label.segmentId) ? playNumber(segments.find((x) => x.id === h.label.segmentId)!) : '?'}.`);
+  }
+
+  // Leaving with a decision still held saves it (closing the queue or the page section), and a tab close warns first.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (heldRef.current) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      const h = heldRef.current;
+      if (h) {
+        heldRef.current = null;
+        if (timer.current) clearTimeout(timer.current);
+        void latest.current.api.labels.correct(h.label.id, { accepted: { value: h.input.value, status: h.decision }, reason: h.input.reason || undefined, expectedVersion: h.label.version }).then(() => latest.current.onChanged(), () => undefined);
+      }
+    };
+  }, []);
+
   if (!canEdit) return null;
-  const pendingCount = reviewQueueOrder(labels, segments).length;
+  const pendingCount = reviewQueueOrder(labels, segments).filter((l) => hidden.get(l.id) !== l.version).length;
 
   if (!open) {
     return (
@@ -94,10 +181,8 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
   const canAccept = !!current?.inferred && !current.inferred.abstained;
   const overrides = Boolean(current?.inferred?.value);
 
-  async function decide(decision: 'accepted' | 'rejected' | 'corrected') {
-    if (!current || busy) return;
-    const sentKey = `${current.id}:${current.version}`;
-    if (sent.current.has(sentKey)) return;
+  function decide(decision: 'accepted' | 'rejected' | 'corrected') {
+    if (!current) return;
     if (decision !== 'accepted' && overrides && reason.trim() === '') {
       setError('Add a short reason, for example what you saw on the film.');
       return;
@@ -106,41 +191,32 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
       setError('Enter the correct value.');
       return;
     }
-    setBusy(true);
+    flushHeld();
+    setNote(null);
+    const h: Held = { label: current, decision, input: { value: decision === 'corrected' ? value.trim() : null, reason: reason.trim() }, ms: ms() };
     setError(null);
-    try {
-      await api.labels.correct(current.id, {
-        accepted: { value: decision === 'corrected' ? value.trim() : null, status: decision },
-        reason: reason.trim() || undefined,
-        expectedVersion: current.version,
-      });
-      sent.current.add(sentKey);
-      setTimings((t) => [...t, { decision, ms: ms() }]);
-      onChanged();
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        onChanged();
-        setError('This label changed elsewhere. It has been reloaded; decide again.');
-      } else setError(describeError(e));
-    } finally {
-      setBusy(false);
-    }
+    setHidden((m) => new Map(m).set(current.id, current.version));
+    heldRef.current = h;
+    setHeld(h);
+    timer.current = setTimeout(flushHeld, UNDO_SECONDS * 1000);
   }
 
   function skip() {
-    if (!current || busy) return;
+    if (!current) return;
     if (queue.length < 2) {
       setNote('This is the last item. Decide on it, or close the queue.');
       return;
     }
+    setNote(null);
+    setError(null);
     setTimings((t) => [...t, { decision: 'skipped', ms: ms() }]);
     setSkipped((s) => [...s, current.id]);
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const el = e.target as HTMLElement;
-    if (busy || e.repeat) {
-      if (['a', 'r', 'c', 's'].includes(e.key.toLowerCase())) e.preventDefault();
+    if (e.repeat) {
+      if (['a', 'r', 'c', 's', 'u'].includes(e.key.toLowerCase())) e.preventDefault();
       return;
     }
     if (el.closest('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) {
@@ -151,10 +227,11 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
       return;
     }
     const k = e.key.toLowerCase();
-    if (k === 'a' && canAccept && mode === 'idle') void decide('accepted');
+    if (k === 'a' && canAccept && mode === 'idle') decide('accepted');
     else if (k === 'r') setMode('reject');
     else if (k === 'c') setMode('change');
     else if (k === 's' && mode === 'idle') skip();
+    else if (k === 'u' && held) undo();
     else if (e.key === 'Escape') setMode('idle');
     else return;
     e.preventDefault();
@@ -168,7 +245,10 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
     <section className="review-queue card" aria-labelledby={`${id}-h`}>
       <div className="asset-head">
         <h3 id={`${id}-h`}>Review queue</h3>
-        <button type="button" className="link" onClick={() => setOpen(false)}>
+        <button type="button" className="link" onClick={() => {
+            flushHeld();
+            setOpen(false);
+          }}>
           Close
         </button>
       </div>
@@ -176,6 +256,26 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
       <p className="small muted" role="status">
         {done} of {total} reviewed this visit{med !== null ? ` · median ${med.toFixed(1)} s per decision (this visit only, not saved)` : ''}
       </p>
+      {held ? (
+        <p className="rq-held" role="status" data-testid="rq-held">
+          {held.decision === 'accepted' ? 'Accepted' : held.decision === 'rejected' ? 'Rejected' : 'Changed'}: {LABEL_KEY_LABELS[held.label.key]}. Saves in {UNDO_SECONDS} s unless you undo.{' '}
+          <button type="button" onClick={undo}>
+            Undo <kbd>U</kbd>
+          </button>
+        </p>
+      ) : null}
+      {note ? (
+        <p className="small muted" role="status">
+          {note}
+        </p>
+      ) : null}
+      {timings.length > 0 ? (
+        <p className="small">
+          <button type="button" className="link" onClick={() => void navigator.clipboard?.writeText(timingSummary(timings)).then(() => setNote('Timing summary copied. It is not saved anywhere else.'), () => setNote('Could not copy. Select the numbers on screen instead.'))}>
+            Copy timing summary
+          </button>
+        </p>
+      ) : null}
       {!current ? (
         <p role="status" tabIndex={-1} ref={clearMsg}>
           <strong>Queue clear.</strong> Every model proposal in this film has a decision.
@@ -201,7 +301,6 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
           </p>
           {current.inferred?.rationale ? <p className="small">{current.inferred.rationale}</p> : null}
           </div>
-          {note ? <p className="small muted" role="status">{note}</p> : null}
 
           {mode !== 'idle' ? (
             <div className="rq-form">
@@ -223,13 +322,13 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      void decide(mode === 'change' ? 'corrected' : 'rejected');
+                      decide(mode === 'change' ? 'corrected' : 'rejected');
                     }
                   }}
                 />
               </label>
               <div className="btn-row">
-                <button type="button" className="primary" disabled={busy} onClick={() => void decide(mode === 'change' ? 'corrected' : 'rejected')}>
+                <button type="button" className="primary" onClick={() => decide(mode === 'change' ? 'corrected' : 'rejected')}>
                   {mode === 'change' ? 'Save change' : 'Confirm reject'}
                 </button>
                 <button type="button" onClick={() => { setMode('idle'); card.current?.focus(); }}>
@@ -239,16 +338,16 @@ export function ReviewQueue({ api, labels, segments, canEdit, onSeek, onChanged 
             </div>
           ) : (
             <div className="btn-row">
-              <button type="button" className="primary" disabled={!canAccept || busy} onClick={() => void decide('accepted')} title={canAccept ? undefined : 'The model gave no value to accept'}>
+              <button type="button" className="primary" disabled={!canAccept} onClick={() => decide('accepted')} title={canAccept ? undefined : 'The model gave no value to accept'}>
                 Accept <kbd>A</kbd>
               </button>
-              <button type="button" disabled={busy} onClick={() => setMode('reject')}>
+              <button type="button" onClick={() => setMode('reject')}>
                 Reject <kbd>R</kbd>
               </button>
-              <button type="button" disabled={busy} onClick={() => setMode('change')}>
+              <button type="button" onClick={() => setMode('change')}>
                 Change <kbd>C</kbd>
               </button>
-              <button type="button" className="link" disabled={busy} onClick={skip}>
+              <button type="button" className="link" onClick={skip}>
                 Skip <kbd>S</kbd>
               </button>
             </div>
