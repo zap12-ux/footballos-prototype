@@ -18,6 +18,7 @@ import type {
   Opponent,
   PersonnelPackage,
   PlanComment,
+  PlayComment,
   PlanSection,
   PlaybookDocument,
   PlaybookVersion,
@@ -362,6 +363,11 @@ export const planComments: PlanComment[] = [
   { id: 'pc-1', versionId: 'pv-off-2', sectionKey: 'formations', itemId: null, authorUserId: 'user-head', body: 'Hold the trips test until the safety finding is reviewed on film; it is still marked uncertain.', createdAt: '2026-10-24T16:00:00.000Z', resolvedAt: null },
   { id: 'pc-2', versionId: 'pv-off-2', sectionKey: 'runs', itemId: 'offense-runs-3', authorUserId: 'user-ol', body: 'Power from 12 needs the second tight end healthy; check Personnel.', createdAt: '2026-10-24T18:20:00.000Z', resolvedAt: '2026-10-25T08:00:00.000Z' },
   { id: 'pc-3', versionId: 'pv-def-1', sectionKey: null, itemId: null, authorUserId: 'user-head', body: 'Ready for approval once the third-down note is reworded.', createdAt: '2026-10-25T09:30:00.000Z', resolvedAt: null },
+];
+
+export const playComments: PlayComment[] = [
+  { id: 'cmt-1', segmentId: 'seg-westmoor-1-1', parentId: null, authorUserId: 'user-oc', authorName: 'Marcus Ellery', body: 'Safety rotates late here; flag for the Monday cover-3 install.', createdAt: '2026-10-22T14:00:00.000Z', editedAt: null, resolvedAt: null },
+  { id: 'cmt-2', segmentId: 'seg-westmoor-1-1', parentId: 'cmt-1', authorUserId: 'user-head', authorName: 'Dana Whitlock', body: 'Agreed. Add it to the opening script review.', createdAt: '2026-10-22T15:10:00.000Z', editedAt: null, resolvedAt: null },
 ];
 
 export const playbookDocuments: PlaybookDocument[] = [

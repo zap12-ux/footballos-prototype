@@ -547,6 +547,18 @@ export const planComments = sqliteTable('plan_comments', {
   resolvedBy: text('resolved_by'),
 }, (t) => [index('plan_comments_version_idx').on(t.versionId)]);
 
+export const playComments = sqliteTable('play_comments', {
+  id: text('id').primaryKey(),
+  teamId: text('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  segmentId: text('segment_id').notNull().references(() => playSegments.id, { onDelete: 'cascade' }),
+  parentId: text('parent_id'),
+  authorUserId: text('author_user_id').notNull().references(() => users.id),
+  body: text('body').notNull(),
+  createdAt: text('created_at').notNull(),
+  resolvedAt: text('resolved_at'),
+  resolvedBy: text('resolved_by'),
+}, (t) => [index('play_comments_segment_idx').on(t.segmentId)]);
+
 export const shareLinks = sqliteTable('share_links', {
   id: text('id').primaryKey(),
   teamId: text('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),

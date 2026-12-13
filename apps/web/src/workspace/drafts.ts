@@ -26,6 +26,8 @@ export const draftKeys = {
   planAddFieldPrefix: (teamId: string, versionId: string) => `plan:${teamId}:${versionId}:add:`,
   /** An unposted comment on a plan version, with the section it is aimed at. */
   planComment: (teamId: string, versionId: string) => `plan:${teamId}:${versionId}:comment`,
+  /** An unposted comment or reply on one play; `threadId` is the root being replied to, or `new` for a new thread. */
+  playComment: (segmentId: string, threadId: string) => `playcomment:${segmentId}:${threadId}`,
   /** A pending correction (status, value, reason) for one label of one play. */
   labelCorrection: (assetId: string, segmentId: string, labelKey: string) => `label:${assetId}:${segmentId}:${labelKey}`,
 };
@@ -125,6 +127,8 @@ export function describeDrafts(map: DraftMap = drafts): string[] {
   if (adds) out.push(plural(adds, 'text typed into a plan Add field', 'text typed into {n} plan Add fields'));
   const comments = keys.filter((k) => k.startsWith('plan:') && k.endsWith(':comment') && typeof (map[k] as PlanCommentDraft | undefined)?.body === 'string' && (map[k] as PlanCommentDraft).body.trim() !== '').length;
   if (comments) out.push(plural(comments, 'an unposted plan comment', '{n} unposted plan comments'));
+  const playNotes = keys.filter((k) => k.startsWith('playcomment:') && typeof map[k] === 'string' && (map[k] as string).trim() !== '').length;
+  if (playNotes) out.push(plural(playNotes, 'an unposted play comment', '{n} unposted play comments'));
   const labels = keys.filter((k) => k.startsWith('label:')).length;
   if (labels) out.push(plural(labels, 'a pending label correction', '{n} pending label corrections'));
   return out;

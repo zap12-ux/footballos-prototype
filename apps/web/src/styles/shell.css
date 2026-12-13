@@ -232,6 +232,8 @@ input[type='email'], input[type='password'], input[type='date'], input[type='dat
 .comment-list li { padding: 8px 10px; background: var(--surface-0); border-left: 3px solid var(--gold); border-radius: 0 var(--radius) var(--radius) 0; }
 .comment-list li.resolved { border-left-color: var(--line-strong); opacity: 0.75; }
 .comment-list p { margin-bottom: 2px; }
+.comment-list ul.comment-replies { list-style: none; margin: 6px 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.comment-list ul.comment-replies li { border-left-color: var(--line-strong); }
 
 /* ---------- playbook ---------- */
 

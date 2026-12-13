@@ -11,6 +11,7 @@ import { mediaRoutes, mediaStreamRoutes } from './routes/media.js';
 import { jobRoutes } from './routes/jobs.js';
 import { segmentRoutes } from './routes/segments.js';
 import { labelRoutes } from './routes/labels.js';
+import { playCommentRoutes } from './routes/playComments.js';
 import { scoutingRoutes } from './routes/scouting.js';
 import { settingsRoutes } from './routes/settings.js';
 import { playbookPageRoutes, playbookRoutes } from './routes/playbook.js';
@@ -63,6 +64,7 @@ export function createApp(ctx: AppContext) {
     .route(API_PREFIX, jobRoutes(ctx))
     .route(API_PREFIX, segmentRoutes(ctx))
     .route(API_PREFIX, labelRoutes(ctx))
+    .route(API_PREFIX, playCommentRoutes(ctx))
     .route(API_PREFIX, scoutingRoutes(ctx))
     .route(API_PREFIX, settingsRoutes(ctx))
     .route(API_PREFIX, playbookRoutes(ctx))

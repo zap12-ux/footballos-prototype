@@ -16,6 +16,7 @@ import type {
   LabelRevision,
   MediaAsset,
   PlanComment,
+  PlayComment,
   PlanSectionKey,
   PlaySegment,
   ProcessingJob,
@@ -96,6 +97,7 @@ function seedDb() {
     plans: clone(demo.plans),
     planVersions: clone(demo.planVersions),
     planComments: clone(demo.planComments),
+    playComments: clone(demo.playComments),
     playbookDocuments: clone(demo.playbookDocuments),
     playbookVersions: clone(demo.playbookVersions),
     concepts: clone(demo.concepts),
@@ -205,6 +207,14 @@ export function createFakeApi(options: FakeApiOptions = {}): Api {
     requireTeam(segment.teamId);
     if (segment.supersededBy.length) fail('conflict', 'This segment was split or merged; reload the timeline.', 409, { supersededBy: segment.supersededBy });
     return segment;
+  }
+
+  function playCommentOrFail(commentId: string): PlayComment {
+    const c = db.playComments.find((x) => x.id === commentId);
+    if (!c) fail('not_found', 'Comment not found.', 404);
+    requireTeam(db.segments.find((s) => s.id === c.segmentId)?.teamId ?? '');
+    if (c.parentId) fail('validation_error', 'Only a thread root can be resolved or reopened', 400);
+    return c;
   }
 
   function labelOrFail(labelId: string): Label {
@@ -886,6 +896,36 @@ export function createFakeApi(options: FakeApiOptions = {}): Api {
         const comment: PlanComment = { id: newId('pc'), versionId, sectionKey: input.sectionKey as PlanSectionKey | null, itemId: input.itemId, authorUserId: session!.userId, body: input.body.trim(), createdAt: nowIso(), resolvedAt: null };
         db.planComments.push(comment);
         return delay(comment);
+      },
+    },
+    playComments: {
+      async list(segmentId) {
+        segmentOrFail(segmentId);
+        return delay(db.playComments.filter((c) => c.segmentId === segmentId).map((c) => ({ ...c })));
+      },
+      async create(segmentId, input) {
+        segmentOrFail(segmentId);
+        const body = input.body.trim();
+        if (!body) fail('validation_error', 'Write a comment first.', 400);
+        if (input.parentId) {
+          const parent = db.playComments.find((c) => c.id === input.parentId && c.segmentId === segmentId);
+          if (!parent) fail('validation_error', 'parentId is not a comment on this play', 400);
+          if (parent.parentId) fail('validation_error', 'Replies cannot be nested; reply to the thread root', 400);
+        }
+        const author = db.users.find((u) => u.id === session!.userId);
+        const comment: PlayComment = { id: newId('cmt'), segmentId, parentId: input.parentId ?? null, authorUserId: session!.userId, authorName: author?.displayName ?? 'Coach', body, createdAt: nowIso(), editedAt: null, resolvedAt: null };
+        db.playComments.push(comment);
+        return delay({ ...comment });
+      },
+      async resolve(commentId) {
+        const c = playCommentOrFail(commentId);
+        if (!c.resolvedAt) c.resolvedAt = nowIso();
+        return delay({ ...c });
+      },
+      async reopen(commentId) {
+        const c = playCommentOrFail(commentId);
+        c.resolvedAt = null;
+        return delay({ ...c });
       },
     },
     assistant: {

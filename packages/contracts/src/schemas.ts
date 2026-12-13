@@ -8,4 +8,5 @@ export * from './playbook.js';
 export * from './personnel.js';
 export * from './recommendations.js';
 export * from './plans.js';
+export * from './playComments.js';
 export * from './assistant.js';

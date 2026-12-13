@@ -18,6 +18,7 @@ import type {
   Opponent,
   PersonnelPackage,
   PlanComment,
+  PlayComment,
   PlaybookDocument,
   PlaybookVersion,
   Player,
@@ -248,6 +249,13 @@ export interface Api {
     /** §15.4 / D-014: a head coach's approval is an override and must carry `overrideReason` (400 otherwise). */
     approve(versionId: string, input?: { note?: string; overrideReason?: string }): Promise<GamePlanVersion>;
     comment(versionId: string, input: { sectionKey: string | null; itemId: string | null; body: string }): Promise<PlanComment>;
+  };
+  /** Threaded coach comments on a play. Replies are one level deep; only a thread root is resolved or reopened. */
+  playComments: {
+    list(segmentId: string): Promise<PlayComment[]>;
+    create(segmentId: string, input: { body: string; parentId?: string }): Promise<PlayComment>;
+    resolve(commentId: string): Promise<PlayComment>;
+    reopen(commentId: string): Promise<PlayComment>;
   };
   playbook: {
     documents(teamId: string, unit: Unit): Promise<PlaybookDocument[]>;

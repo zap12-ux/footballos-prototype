@@ -104,6 +104,9 @@ export const AuditActionSchema = z.enum([
   'plan.shared',
   'plan.share_revoked',
   'plan.comment_resolved',
+  'play.comment_created',
+  'play.comment_resolved',
+  'play.comment_reopened',
 ]);
 export type AuditAction = z.infer<typeof AuditActionSchema>;
 

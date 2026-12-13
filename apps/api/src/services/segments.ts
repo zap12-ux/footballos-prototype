@@ -3,7 +3,7 @@ import type { CreateSegmentRequest, MergeSegmentsRequest, PatchSegmentRequest, P
 import { renumber, splitSegment } from '@footballos/media';
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/db.js';
-import { labels as labelsTable, playSegments } from '../db/schema.js';
+import { labels as labelsTable, playComments, playSegments } from '../db/schema.js';
 import { errors } from '../errors.js';
 import { ensureDefaultLabels } from './labels.js';
 import { filmGameId, type AssetRow } from './media.js';
@@ -68,7 +68,11 @@ export function storeProposedSegments(tx: Db, asset: AssetRow, proposals: PlaySe
           .all()
           .map((r) => r.segmentId),
   );
-  const removable = existing.filter((s) => s.origin === 'proposed' && s.reviewStatus === 'proposed' && s.supersededBy.length === 0 && !coachTouched.has(s.id));
+  // Discussion counts as a coach touch: deleting the segment would cascade away its comments.
+  const commented = new Set<string>(
+    existing.length === 0 ? [] : tx.select({ segmentId: playComments.segmentId }).from(playComments).where(inArray(playComments.segmentId, existing.map((s) => s.id))).all().map((r) => r.segmentId),
+  );
+  const removable = existing.filter((s) => s.origin === 'proposed' && s.reviewStatus === 'proposed' && s.supersededBy.length === 0 && !coachTouched.has(s.id) && !commented.has(s.id));
   for (const s of removable) tx.delete(playSegments).where(eq(playSegments.id, s.id)).run();
   const kept = existing.length - removable.length;
   let stored = 0;

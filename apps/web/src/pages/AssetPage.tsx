@@ -10,6 +10,7 @@ import { DataState, EmptyState, PageHeader, SaveStatus, StatusBadge, formatBytes
 import { JobList } from '../components/film/JobList';
 import { DeleteControl } from '../components/shell/DeleteControl';
 import { LabelReview } from '../film/LabelReview';
+import { PlayComments } from '../film/PlayComments';
 import { ReviewQueue } from '../film/ReviewQueue';
 import { ManualBaseline } from '../film/ManualBaseline';
 import { SegmentTimeline } from '../film/SegmentTimeline';
@@ -400,6 +401,7 @@ export function AssetPage() {
                       onNextInQueue={() => advanceQueue(active)}
                     />
                   )}
+                  {active ? <PlayComments key={active.id} api={api} segmentId={active.id} playNumber={playNumber(active)} /> : null}
                 </div>
               </div>
             ) : null}
