@@ -16,7 +16,7 @@ The build establishes each capability end to end on fixtures and seeded data. Co
 |---|---|---|
 | Slices 0-2 | done | none |
 | R0 sync spike + ADR-0 | 2-4 days to a result | owner's option choice |
-| Slice 3 tendencies and plan polish | 2-4 days, overlaps the spike | none |
+| Slice 4b tendencies filters (plan polish still open) | filters done; plan polish not started | none |
 | R2 sync, annotation, collaboration | 2-4 weeks if option A holds | spike result, frozen event schema |
 | R3 devices, public site, accessibility audit | 1-2 weeks, parallel per page | R2 screens exist |
 | Merge feat/v2-design to integration | on owner approval | owner |
@@ -31,12 +31,15 @@ Build finish line: about 4-7 weeks of calendar time, mostly R2. If the spike fai
 | slice 0 | Design foundations, under-construction pages | lead | feat/v2-design | built, committed `5e28adb` | not merged |
 | slice 1 | State screens, contrast, logo lockup | lead | feat/v2-design | built, committed `df8d545` | not merged |
 | slice 2 | Keyboard review queue (A/R/C/S) | lead + reviewer | feat/v2-design | built, committed `7ffe30c`; full suite 239/239; reviewer defects fixed | owner demo |
-| R0-spike | Local engine + folder-sync spike (ADR-0) | session r0-sync-spike | story/r0-sync-spike | built, committed `4ae5c43` (not merged); recommends option A for labels/comments/annotations, server kept for AI jobs and media; 10,001 events rebuild in a median of 443 ms (Node 25, i5 laptop) | no real sync client tested; waiting on owner for the iCloud test setup (brief: briefs/V2-R0-sync-spike.md) |
+| R0-spike | Local engine + folder-sync spike (ADR-0) | session r0-sync-spike | story/r0-sync-spike | built, committed `4ae5c43` (not merged); recommends option A for labels/comments/annotations, server kept for AI jobs and media; 10,001 events rebuild in a median of 443 ms (Node 25, i5 laptop) | no real sync client tested: owner skipped the iCloud test, the session removed its test folder and processes and recorded this as an open risk in the ADR (brief: briefs/V2-R0-sync-spike.md) |
 | slice 3a | Review queue undo (6 s hold), timing summary copy, coach-test protocol (docs/qa/V2_REVIEW_QUEUE_COACH_TEST.md) | lead + reviewer | feat/v2-slice3 (worktree in session scratchpad) | built, committed `13dabf4`; full suite 241/241; reviewer defects fixed | not merged; not checked in a browser; naming: slice 3 below is a different, unstarted item |
-| slice 3 | Tendencies and plan polish | not started | story/s3-tendencies | ready | brief not written |
-| T-01 | Timing instrumentation: local per-decision timing plus a manual-tagging baseline, so the later coach test has data from session one | partly done in 3a | story/t01-timing | per-decision timing and copy-summary built; manual-tagging baseline not built | brief not written; local only, no third-party analytics |
+| slice 4b | Tendencies: down-and-distance filters (1st and 10, 2nd and long, 3rd and short), not-enough-plays state; contract change `situation` query param | lead + reviewer | feat/v2-slice4 (worktree in session scratchpad) | built, committed `ecc103e`; typecheck and build clean; AI 135, API and page tests pass; reviewer defects (stale hash, unfiltered hash, film list, distance 0) fixed | not merged; not checked in a browser; one known flaky web test (unsavedWork PC-03) passes alone; snapshots still cover all plays |
+| slice 4c | Plan polish (v2 styling on Plans) | not started | story/s4c-plans | ready | brief not written |
+| T-01 | Timing instrumentation: local per-decision timing plus a manual-tagging baseline, so the later coach test has data from session one | done in 3a + 4a | feat/v2-slice4 | per-decision timing and copy-summary (3a); manual-tagging baseline stopwatch `46471bd` (4a), stored in the browser only | not merged; no real timing exists yet; coach test still to run |
 | R2 | Sync, annotation, collaboration | not started | n/a | blocked | ADR-0 decision, frozen event schema |
 | R3 | Devices, public site, accessibility audit | not started | n/a | blocked | R2 screens |
 
-Owner decisions pending: how to run the sync-client test (iCloud plus a second device, or skip); ADR-0 option (A local engine + folder sync, B, C); push/PR/merge of feat/v2-design; data migration; mobile folder access.
+Branch chain, all local: feat/v2-design (slices 0-2, board) -> feat/v2-slice3 (3a) -> feat/v2-slice4 (4a, 4b). The board file lives on story/r0-sync-spike.
+
+Owner decisions pending: ADR-0 option; whether a real sync-client test is ever run (skipped for now); ADR-0 option (A local engine + folder sync, B, C); push/PR/merge of feat/v2-design; data migration; mobile folder access.
 Rule reminders: no push, merge or deploy without the owner; fixtures only; no unmeasured numbers.
