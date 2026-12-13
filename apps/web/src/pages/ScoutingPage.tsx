@@ -186,6 +186,7 @@ export function ScoutingPage() {
               </label>
             </div>
           </fieldset>
+          <p className="small muted" aria-hidden="true">Down and distance</p>
           <div role="group" aria-label="Down and distance" className="unit-tabs" data-testid="situation-filter">
             {SITUATION_OPTIONS.map((o) => (
               <button key={o.value} type="button" className="chip" aria-pressed={situation === o.value} onClick={() => setSituation(o.value)} title={o.hint}>

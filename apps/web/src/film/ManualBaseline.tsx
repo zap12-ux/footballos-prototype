@@ -8,6 +8,11 @@ interface Run {
 
 const key = (assetId: string) => `footballos.baseline.${assetId}`;
 
+/** m:ss, so a short run does not read as 0.0 min. */
+function clock(sec: number): string {
+  return `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
+}
+
 export function secondsPerPlay(run: Pick<Run, 'seconds' | 'plays'>): number | null {
   return run.plays > 0 ? run.seconds / run.plays : null;
 }
@@ -23,7 +28,7 @@ function load(assetId: string): Run[] {
 
 export function baselineSummary(runs: Run[]): string {
   if (runs.length === 0) return 'No manual-tagging runs recorded on this device.';
-  const lines = runs.map((r) => `${r.plays} plays in ${(r.seconds / 60).toFixed(1)} min = ${(r.seconds / r.plays).toFixed(1)} s per play`);
+  const lines = runs.map((r) => `${r.plays} plays in ${clock(r.seconds)} = ${(r.seconds / r.plays).toFixed(1)} s per play`);
   return `Manual tagging baseline (timed by hand on this device, not synced):\n${lines.join('\n')}`;
 }
 
@@ -102,7 +107,7 @@ export function ManualBaseline({ assetId }: { assetId: string }) {
           <ul className="small" data-testid="baseline-runs">
             {runs.map((r, i) => (
               <li key={i}>
-                {r.plays} plays in {(r.seconds / 60).toFixed(1)} min: {(r.seconds / r.plays).toFixed(1)} s per play
+                {r.plays} plays in {clock(r.seconds)}: {(r.seconds / r.plays).toFixed(1)} s per play
               </li>
             ))}
           </ul>
