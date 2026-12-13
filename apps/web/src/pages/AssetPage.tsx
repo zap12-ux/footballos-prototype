@@ -11,6 +11,7 @@ import { JobList } from '../components/film/JobList';
 import { DeleteControl } from '../components/shell/DeleteControl';
 import { LabelReview } from '../film/LabelReview';
 import { ReviewQueue } from '../film/ReviewQueue';
+import { ManualBaseline } from '../film/ManualBaseline';
 import { SegmentTimeline } from '../film/SegmentTimeline';
 import { ThumbnailStrip } from '../film/ThumbnailStrip';
 import { VideoPlayer, type VideoPlayerHandle } from '../film/VideoPlayer';
@@ -453,6 +454,7 @@ export function AssetPage() {
                     </ul>
                   </div>
                 ) : null}
+                {canEdit ? <ManualBaseline assetId={a.id} /> : null}
                 <ReviewQueue api={api} labels={labels} segments={segments} canEdit={canEdit} onSeek={seekTo} onChanged={data.reload} />
                 <LabelReview
                   api={api}
